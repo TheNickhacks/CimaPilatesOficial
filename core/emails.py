@@ -106,19 +106,41 @@ def send_single_class_confirmed_email(email, full_name, class_datetime_label, cl
 
 
 def send_plan_renewal_reminder_email(email, full_name, plan_name, period_label, payment_link=None, fail_silently=True):
+    student_panel_url = f"{settings.SITE_URL}/dashboard/alumna/?open_plan=1#solicitud-plan"
     context = {
         "full_name": full_name,
         "plan_name": plan_name,
         "period_label": period_label,
-        "payment_link": payment_link or f"{settings.SITE_URL}/dashboard/alumna/#solicitud-plan",
+        "payment_link": payment_link or student_panel_url,
+        "student_panel_url": student_panel_url,
         "site_url": settings.SITE_URL,
         "reply_to_email": settings.REPLY_TO_EMAIL,
     }
     _send_email(
-        f"¡Te queda 1 clase en tu plan {plan_name}! Renueva en Cima Pilates",
+        f"¡Te queda solo 1 clase en tu {plan_name}! 💚✨ Renueva en CIMA Pilates",
         email,
         "emails/plan_renewal_reminder.txt",
         "emails/plan_renewal_reminder.html",
         context,
         fail_silently=fail_silently,
     )
+
+
+def send_plan_confirmed_email(email, full_name, plan_name, period_label, fail_silently=True):
+    context = {
+        "full_name": full_name,
+        "plan_name": plan_name,
+        "period_label": period_label,
+        "schedule_url": f"{settings.SITE_URL}/dashboard/alumna/#agenda",
+        "site_url": settings.SITE_URL,
+        "reply_to_email": settings.REPLY_TO_EMAIL,
+    }
+    _send_email(
+        f"¡Tu plan {plan_name} está confirmado! 💚✨ Cima Pilates",
+        email,
+        "emails/plan_confirmed.txt",
+        "emails/plan_confirmed.html",
+        context,
+        fail_silently=fail_silently,
+    )
+

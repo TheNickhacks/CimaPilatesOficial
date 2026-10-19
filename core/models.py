@@ -198,6 +198,8 @@ class SingleClassBookingStatus(models.TextChoices):
 class SingleClassType(models.TextChoices):
 	PRUEBA = "prueba", "Clase de Prueba ($5.000)"
 	SUELTA = "suelta", "Clase Suelta ($9.990)"
+	BLOQUEO = "bloqueo", "Cupo Bloqueado"
+
 
 
 class SingleClassBooking(models.Model):

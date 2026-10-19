@@ -1,0 +1,20 @@
+¡Tu plan en Cima Pilates está confirmado! 💚✨
+
+Hola {{ full_name }},
+
+Nos alegra confirmarte que tu plan {{ plan_name }} ({{ period_label }}) ya se encuentra activo y listo para ser utilizado en CIMA Pilates.
+
+✨ ¡Todo listo para entrenar!
+Ya puedes acceder a tu panel de alumna para revisar tus cupos y reservar tus horarios en nuestras clases de Pilates Reformer:
+{{ schedule_url }}
+
+Recuerda que desde tu panel de alumna podrás gestionar tus reservas, revisar tus asistencias y consultar los cupos disponibles en cualquier momento.
+
+¡Nos encanta tenerte en nuestra comunidad y estamos felices de acompañarte en cada movimiento! 🫶🏻
+
+Con cariño,  
+Equipo CIMA Pilates 💚
+
+---
+Cima Pilates SpA — Estudio Boutique de Pilates Reformer.
+Si tienes dudas o consultas, responde directamente a este correo o escríbenos a {{ reply_to_email }}.

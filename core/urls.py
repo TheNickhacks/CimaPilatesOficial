@@ -19,4 +19,7 @@ urlpatterns = [
     path("dashboard/admin/agenda/confirmar-pago/", views.admin_confirm_single_class_payment, name="admin_confirm_single_class_payment"),
     path("dashboard/admin/planes/", views.admin_plan_pricing_view, name="admin_plan_pricing"),
     path("dashboard/reporte-horas-excel/", views.export_teacher_hours_excel, name="export_teacher_hours_excel"),
+    path("email-preview/renovacion/", views.email_preview_renewal, name="email_preview_renewal"),
+    path("email-preview/confirmado/", views.email_preview_confirmed, name="email_preview_confirmed"),
+    path("dev-switch/", views.dev_switch_user, name="dev_switch_user"),
 ]

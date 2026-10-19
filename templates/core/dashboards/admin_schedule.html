@@ -70,6 +70,8 @@
           capacityLabel: el.dataset.capacityLabel || '',
           availableLabel: el.dataset.availableLabel || '',
           reservationCount: el.dataset.reservationCount || '',
+          isBlocked: el.dataset.isBlocked === 'true',
+          blockedReason: el.dataset.blockedReason || '',
           attendees: JSON.parse(el.dataset.attendees || '[]'),
         };
         this.detailOpen = true;
@@ -139,20 +141,27 @@
                         data-available-label="{{ slot.capacity_left }}"
                         data-reservation-count="{{ slot.total_count }}"
                         data-attendees='{{ slot.attendees_list_json }}'
-                        class="group flex h-full min-h-[92px] w-full flex-col justify-between rounded-[1.1rem] border p-3 text-left transition-all hover:-translate-y-0.5 hover:shadow-sm border-olive/20 bg-butter/55 text-charcoal hover:border-olive/35"
+                        data-is-blocked="{{ slot.session.is_blocked|yesno:'true,false' }}"
+                        data-blocked-reason="{{ slot.session.blocked_reason|default:'Bloqueada por falta de agendamiento' }}"
+                        class="group flex h-full min-h-[92px] w-full flex-col justify-between rounded-[1.1rem] border p-3 text-left transition-all hover:-translate-y-0.5 hover:shadow-sm {% if slot.session.is_blocked %}border-red-300 bg-red-50 text-charcoal hover:border-red-400{% else %}border-olive/20 bg-butter/55 text-charcoal hover:border-olive/35{% endif %}"
                       >
                         <div class="flex flex-col gap-2">
                           <div>
                             <p class="font-serif text-lg leading-none">{{ slot.starts_at_local|date:"H:i" }}</p>
-                            <p class="mt-1 text-xs text-charcoal/60">{{ slot.ends_at_local|date:"H:i" }}</p>
+                            <p class="mt-1 text-xs {% if slot.session.is_blocked %}text-red-700{% else %}text-charcoal/60{% endif %}">{{ slot.ends_at_local|date:"H:i" }}</p>
                           </div>
-                          <span class="inline-flex w-fit max-w-full rounded-full px-2 py-0.5 text-[9px] font-medium uppercase tracking-wider leading-none bg-olive text-ivory">
-                            Agenda
+                          <span class="inline-flex w-fit max-w-full rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider leading-none {% if slot.session.is_blocked %}bg-red-100 text-red-800 border border-red-200{% else %}bg-olive text-ivory{% endif %}">
+                            {% if slot.session.is_blocked %}Bloqueada{% else %}Agenda{% endif %}
                           </span>
                         </div>
-                        <div class="mt-3 text-xs text-charcoal/65">
-                          <p>{{ slot.capacity_left }} cupos libres</p>
-                          <p>{{ slot.student_count }} alumna(s) · {{ slot.single_class_count }} suelta(s)</p>
+                        <div class="mt-3 text-xs {% if slot.session.is_blocked %}text-red-800{% else %}text-charcoal/65{% endif %}">
+                          {% if slot.session.is_blocked %}
+                            <p class="font-bold flex items-center gap-1">🚫 {{ slot.session.blocked_reason|default:"Bloqueada por falta de agendamiento" }}</p>
+                            <p class="text-[11px] font-medium text-red-700">No debes llegar en este horario</p>
+                          {% else %}
+                            <p>{{ slot.capacity_left }} cupos libres</p>
+                            <p>{{ slot.student_count }} alumna(s) · {{ slot.single_class_count }} suelta(s)</p>
+                          {% endif %}
                         </div>
                       </button>
                     {% else %}
@@ -175,6 +184,13 @@
             <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Clase seleccionada</p>
             <h3 class="mt-3 font-serif text-3xl text-charcoal" x-text="selectedSlot ? selectedSlot.timeLabel : ''"></h3>
             <p class="mt-2 text-sm text-charcoal/65" x-text="selectedSlot ? selectedSlot.dayLabel : ''"></p>
+            <template x-if="selectedSlot && selectedSlot.isBlocked">
+              <div class="mt-3 rounded-2xl border-2 border-red-200 bg-red-50 p-3.5 text-red-900 shadow-sm">
+                <p class="text-xs font-bold uppercase tracking-wider text-red-800">🚫 Clase Bloqueada por Administración</p>
+                <h4 class="font-serif text-base font-medium text-red-950 mt-0.5" x-text="selectedSlot.blockedReason || 'Bloqueada por falta de agendamiento'"></h4>
+                <p class="mt-1 text-xs text-red-700 font-medium">Aviso profesoras: <strong class="underline font-bold">no deben llegar en este horario al estudio</strong>.</p>
+              </div>
+            </template>
           </div>
           <div class="flex flex-wrap gap-2">
             <div class="grid gap-3 sm:grid-cols-3">
@@ -249,12 +265,17 @@
       detailOpen: false,
       selectedSlot: null,
       blockReason: '',
+      spotsToBlock: 1,
+      spotsBlockReason: '',
+      spotsBlockContact: '',
       openSlot(el) {
         const sessionId = el.dataset.sessionId || '';
         if (this.detailOpen && this.selectedSlot && this.selectedSlot.id === sessionId) {
           this.closePanel();
           return;
         }
+        const availableCount = parseInt(el.dataset.availableLabel || '0', 10);
+        const blockedSpotsCount = parseInt(el.dataset.blockedSpotsCount || '0', 10);
         this.selectedSlot = {
           id: sessionId,
           sessionId: el.dataset.sessionId || '',
@@ -263,21 +284,29 @@
           teacherLabel: el.dataset.teacherLabel || '',
           capacityLabel: el.dataset.capacityLabel || '',
           availableLabel: el.dataset.availableLabel || '',
+          availableCount: availableCount,
           reservationCount: el.dataset.reservationCount || '',
           attendanceCount: el.dataset.attendanceCount || '',
           isBlocked: el.dataset.isBlocked === 'true',
           blockedReason: el.dataset.blockedReason || '',
+          blockedSpotsCount: blockedSpotsCount,
           studentNames: el.dataset.studentNames || '',
           presentNames: el.dataset.presentNames || '',
           attendees: JSON.parse(el.dataset.attendees || '[]'),
         };
         this.blockReason = this.selectedSlot.blockedReason;
+        this.spotsToBlock = Math.min(1, Math.max(availableCount, 0));
+        this.spotsBlockReason = '';
+        this.spotsBlockContact = '';
         this.detailOpen = true;
       },
       closePanel() {
         this.detailOpen = false;
         this.selectedSlot = null;
         this.blockReason = '';
+        this.spotsToBlock = 1;
+        this.spotsBlockReason = '';
+        this.spotsBlockContact = '';
       }
     }"
   >
@@ -337,23 +366,34 @@
                         data-attendance-count="{{ slot.attendance_count }}"
                         data-is-blocked="{{ slot.is_blocked|yesno:'true,false' }}"
                         data-blocked-reason="{{ slot.blocked_reason }}"
+                        data-blocked-spots-count="{{ slot.blocked_spots_count|default:0 }}"
                         data-student-names="{% if slot.student_names %}{{ slot.student_names|join:', ' }}{% endif %}"
                         data-present-names="{% if slot.present_names %}{{ slot.present_names|join:', ' }}{% endif %}"
                         data-attendees='{{ slot.attendees_json }}'
-                        class="group flex h-full min-h-[92px] w-full flex-col justify-between rounded-[1.1rem] border p-3 text-left transition-all hover:-translate-y-0.5 hover:shadow-sm {% if slot.is_blocked %}border-charcoal bg-charcoal text-ivory{% else %}border-olive/20 bg-butter/55 text-charcoal hover:border-olive/35{% endif %}"
+                        class="group flex h-full min-h-[92px] w-full flex-col justify-between rounded-[1.1rem] border p-3 text-left transition-all hover:-translate-y-0.5 hover:shadow-sm {% if slot.is_blocked %}border-red-400/60 bg-stone-900 text-ivory hover:border-red-400{% else %}border-olive/20 bg-butter/55 text-charcoal hover:border-olive/35{% endif %}"
                       >
                         <div class="flex flex-col gap-2">
                           <div>
                             <p class="font-serif text-lg leading-none">{{ slot.starts_at_local|date:"H:i" }}</p>
                             <p class="mt-1 text-xs {% if slot.is_blocked %}text-ivory/80{% else %}text-charcoal/60{% endif %}">{{ slot.ends_at_local|date:"H:i" }}</p>
                           </div>
-                          <span class="inline-flex w-fit max-w-full rounded-full px-2 py-0.5 text-[9px] font-medium uppercase tracking-wider leading-none {% if slot.is_blocked %}bg-ivory/15 text-ivory{% else %}bg-olive text-ivory{% endif %}">
+                          <span class="inline-flex w-fit max-w-full rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider leading-none {% if slot.is_blocked %}bg-red-500/25 text-red-200 border border-red-400/40{% else %}bg-olive text-ivory{% endif %}">
                             {% if slot.is_blocked %}Bloqueada{% else %}Agenda{% endif %}
                           </span>
                         </div>
                         <div class="mt-3 text-xs {% if slot.is_blocked %}text-ivory/85{% else %}text-charcoal/65{% endif %}">
-                          <p>{{ slot.capacity_left }} cupos libres</p>
-                          <p>{{ slot.reservation_count }} reservas · {{ slot.attendance_count }} asistencias</p>
+                          {% if slot.is_blocked %}
+                            <p class="font-bold text-red-300 flex items-center gap-1">🚫 {{ slot.blocked_reason|default:"Bloqueada por falta de agendamiento" }}</p>
+                            <p class="text-[11px] text-red-200/80 font-medium mt-0.5">No llegar en este horario</p>
+                          {% else %}
+                            <p>{{ slot.capacity_left }} cupos libres</p>
+                            <p>{{ slot.reservation_count }} reservas · {{ slot.attendance_count }} asistencias</p>
+                            {% if slot.blocked_spots_count > 0 %}
+                              <p class="font-semibold text-amber-800 flex items-center gap-1 mt-0.5">
+                                🔒 {{ slot.blocked_spots_count }} bloqueado{{ slot.blocked_spots_count|pluralize }}
+                              </p>
+                            {% endif %}
+                          {% endif %}
                         </div>
                       </button>
                     {% else %}
@@ -375,9 +415,23 @@
             <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Clase seleccionada</p>
             <h3 class="mt-3 font-serif text-3xl text-charcoal" x-text="selectedSlot ? selectedSlot.timeLabel : ''"></h3>
             <p class="mt-2 text-sm text-charcoal/65" x-text="selectedSlot ? selectedSlot.dayLabel : ''"></p>
+            <template x-if="selectedSlot && selectedSlot.isBlocked">
+              <div class="mt-3 rounded-2xl border-2 border-red-200 bg-red-50 p-4 text-red-900 shadow-sm">
+                <div class="flex items-start gap-3">
+                  <span class="text-2xl leading-none">🚫</span>
+                  <div>
+                    <p class="text-xs font-bold uppercase tracking-wider text-red-800">Clase Bloqueada por Administración</p>
+                    <h4 class="font-serif text-lg font-medium text-red-900 mt-0.5" x-text="selectedSlot.blockedReason || 'Bloqueada por falta de agendamiento'"></h4>
+                    <p class="mt-1 text-sm text-red-700 font-medium">
+                      Aviso para profesoras y recepción: <strong class="underline font-bold">no deben llegar en este horario</strong>.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </template>
           </div>
           <div class="flex flex-wrap gap-2">
-            <span class="rounded-full bg-olive px-3 py-1 text-[11px] font-medium uppercase tracking-luxe text-ivory" x-text="selectedSlot && selectedSlot.isBlocked ? 'Bloqueada' : 'Disponible'"></span>
+            <span class="rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-luxe" :class="selectedSlot && selectedSlot.isBlocked ? 'bg-red-700 text-ivory' : 'bg-olive text-ivory'" x-text="selectedSlot && selectedSlot.isBlocked ? 'Bloqueada' : 'Disponible'"></span>
             <button type="button" @click="closePanel()" class="rounded-full border border-olive/15 px-4 py-2 text-sm font-medium text-charcoal/70 transition-colors hover:bg-olive/5">Cerrar</button>
           </div>
         </div>
@@ -387,6 +441,11 @@
             <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Cupos disponibles</p>
             <p class="mt-3 font-serif text-3xl text-charcoal" x-text="selectedSlot ? selectedSlot.availableLabel : '0'"></p>
             <p class="mt-2 text-sm text-charcoal/60">Capacidad total: <span x-text="selectedSlot ? selectedSlot.capacityLabel : '0'"></span></p>
+            <template x-if="selectedSlot && selectedSlot.blockedSpotsCount > 0">
+              <p class="mt-1.5 text-xs font-semibold text-amber-800 flex items-center gap-1">
+                <span>🔒</span> <span x-text="selectedSlot.blockedSpotsCount"></span> cupo(s) bloqueado(s)
+              </p>
+            </template>
           </div>
           <div class="rounded-[1.5rem] border border-olive/12 bg-ivory/70 p-5">
             <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Profesora</p>
@@ -404,64 +463,105 @@
 
         <div class="mt-6 grid gap-4 xl:grid-cols-2">
           <div class="rounded-[1.5rem] border border-olive/12 bg-ivory/70 p-5">
-            <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Agendadas</p>
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Agendadas</p>
+              <template x-if="selectedSlot && selectedSlot.blockedSpotsCount > 1">
+                <form method="post" onsubmit="return confirm('¿Seguro que deseas liberar todos los cupos bloqueados de esta clase?');">
+                  {% csrf_token %}
+                  <input type="hidden" name="session_id" :value="selectedSlot.sessionId" />
+                  <input type="hidden" name="action" value="unblock_all_spots" />
+                  <button type="submit" class="text-xs font-bold text-amber-800 hover:text-amber-950 underline">
+                    Liberar todos los cupos bloqueados (<span x-text="selectedSlot.blockedSpotsCount"></span>)
+                  </button>
+                </form>
+              </template>
+            </div>
             <div class="mt-3 space-y-3">
               <template x-if="!selectedSlot || !selectedSlot.attendees || selectedSlot.attendees.length === 0">
                 <p class="text-sm text-charcoal/60">Sin alumnas agendadas.</p>
               </template>
               <template x-for="attendee in (selectedSlot ? selectedSlot.attendees : [])" :key="attendee.type + '-' + attendee.id">
-                <div class="flex flex-col gap-2 rounded-xl border border-olive/10 bg-ivory/40 p-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div class="max-w-[50%]">
+                <div class="flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between"
+                     :class="attendee.is_blocked_spot ? 'border-amber-300 bg-amber-50/70' : 'border-olive/10 bg-ivory/40'">
+                  <div class="max-w-[55%]">
                     <div class="flex items-center gap-2">
                       <p class="text-sm font-medium text-charcoal" x-text="attendee.name"></p>
-                      <template x-if="attendee.type === 'single'">
+                      <template x-if="attendee.is_blocked_spot">
+                        <span class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold bg-amber-200 text-amber-900 border border-amber-300">
+                          🔒 Cupo Bloqueado
+                        </span>
+                      </template>
+                      <template x-if="!attendee.is_blocked_spot && attendee.type === 'single'">
                         <span class="inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset"
                               :class="attendee.estado === 'confirmada' ? 'bg-green-50 text-green-700 ring-green-600/20' : 'bg-yellow-50 text-yellow-800 ring-yellow-600/20'"
                               x-text="attendee.estado === 'confirmada' ? 'Confirmada' : 'Pendiente'">
                         </span>
                       </template>
                     </div>
-                    <p class="text-xs text-charcoal/60 truncate mt-0.5" x-text="attendee.email + (attendee.type === 'single' ? (' · ' + (attendee.tipo_label || 'Clase Suelta') + (attendee.metodo_pago_label ? (' · ' + attendee.metodo_pago_label) : '')) : '')" :title="attendee.email"></p>
-                    
-                    <!-- Teléfono y Acción de Regularización -->
-                    <template x-if="attendee.telefono">
-                      <div class="mt-1 flex items-center gap-2 text-xs">
-                        <span class="font-semibold text-forest flex items-center gap-1">
-                          <span>📞</span>
-                          <span x-text="attendee.telefono"></span>
-                        </span>
-                        <a :href="'https://wa.me/' + attendee.telefono.replace(/[^0-9]/g, '') + '?text=' + encodeURIComponent('Hola ' + attendee.name + ', te contactamos de Cima Pilates para regularizar el comprobante de tu reserva.')"
-                           target="_blank" rel="noopener noreferrer"
-                           class="inline-flex items-center gap-1 rounded-md bg-green-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-green-700 transition-colors">
-                          <svg class="h-3 w-3 fill-current" viewBox="0 0 24 24">
-                            <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l.277.443-1.156 4.226 4.316-1.131.306.13z"/>
-                          </svg>
-                          WhatsApp
-                        </a>
-                      </div>
+
+                    <template x-if="attendee.is_blocked_spot">
+                      <p class="text-xs text-amber-900/80 mt-1">
+                        <span class="font-medium" x-text="attendee.nota || 'Reservado por administración para gente específica'"></span>
+                      </p>
                     </template>
 
-                    <template x-if="attendee.type === 'single' && attendee.comprobante_url">
-                      <div class="mt-1">
-                        <a :href="attendee.comprobante_url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs text-olive hover:text-olive/80 font-semibold">
-                          <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M18.375 12.739a17.29 17.29 0 0 1-5.14 8.84 2.25 2.25 0 0 1-2.955 0 17.29 17.29 0 0 1-5.14-8.84c-.08-.327-.122-.667-.122-1.017V8.25a1.5 1.5 0 0 1 1.5-1.5h15a1.5 1.5 0 0 1 1.5 1.5v3.472c0 .35-.042.69-.122 1.017ZM12 9v4.5m0 0 2.25-2.25M12 13.5 9.75 11.25" />
-                          </svg>
-                          Ver comprobante
-                        </a>
-                      </div>
-                    </template>
-                    <template x-if="attendee.type === 'single' && !attendee.comprobante_url">
-                      <div class="mt-1">
-                        <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                          ⚠️ Sin comprobante adjunto
-                        </span>
+                    <template x-if="!attendee.is_blocked_spot">
+                      <div>
+                        <p class="text-xs text-charcoal/60 truncate mt-0.5" x-text="attendee.email + (attendee.type === 'single' ? (' · ' + (attendee.tipo_label || 'Clase Suelta') + (attendee.metodo_pago_label ? (' · ' + attendee.metodo_pago_label) : '')) : '')" :title="attendee.email"></p>
+                        
+                        <!-- Teléfono y Acción de Regularización -->
+                        <template x-if="attendee.telefono">
+                          <div class="mt-1 flex items-center gap-2 text-xs">
+                            <span class="font-semibold text-forest flex items-center gap-1">
+                              <span>📞</span>
+                              <span x-text="attendee.telefono"></span>
+                            </span>
+                            <a :href="'https://wa.me/' + attendee.telefono.replace(/[^0-9]/g, '') + '?text=' + encodeURIComponent('Hola ' + attendee.name + ', te contactamos de Cima Pilates para regularizar el comprobante de tu reserva.')"
+                               target="_blank" rel="noopener noreferrer"
+                               class="inline-flex items-center gap-1 rounded-md bg-green-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-green-700 transition-colors">
+                              <svg class="h-3 w-3 fill-current" viewBox="0 0 24 24">
+                                <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l.277.443-1.156 4.226 4.316-1.131.306.13z"/>
+                              </svg>
+                              WhatsApp
+                            </a>
+                          </div>
+                        </template>
+
+                        <template x-if="attendee.type === 'single' && attendee.comprobante_url">
+                          <div class="mt-1">
+                            <a :href="attendee.comprobante_url" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs text-olive hover:text-olive/80 font-semibold">
+                              <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M18.375 12.739a17.29 17.29 0 0 1-5.14 8.84 2.25 2.25 0 0 1-2.955 0 17.29 17.29 0 0 1-5.14-8.84c-.08-.327-.122-.667-.122-1.017V8.25a1.5 1.5 0 0 1 1.5-1.5h15a1.5 1.5 0 0 1 1.5 1.5v3.472c0 .35-.042.69-.122 1.017ZM12 9v4.5m0 0 2.25-2.25M12 13.5 9.75 11.25" />
+                              </svg>
+                              Ver comprobante
+                            </a>
+                          </div>
+                        </template>
+                        <template x-if="attendee.type === 'single' && !attendee.comprobante_url">
+                          <div class="mt-1">
+                            <span class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                              ⚠️ Sin comprobante adjunto
+                            </span>
+                          </div>
+                        </template>
                       </div>
                     </template>
                   </div>
                   
                   <div class="flex items-center gap-2 flex-wrap">
-                    <template x-if="attendee.type === 'single'">
+                    <template x-if="attendee.is_blocked_spot">
+                      <form method="post" action="{% url 'core:admin_remove_attendee' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="session_id" :value="selectedSlot.sessionId" />
+                        <input type="hidden" name="attendee_id" :value="attendee.id" />
+                        <input type="hidden" name="attendee_type" value="single" />
+                        <button type="submit" class="rounded-full bg-amber-100 border border-amber-300 px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-200 transition-colors shadow-sm">
+                          🔓 Liberar cupo
+                        </button>
+                      </form>
+                    </template>
+
+                    <template x-if="!attendee.is_blocked_spot && attendee.type === 'single'">
                       <form method="post" action="{% url 'core:admin_confirm_single_class_payment' %}">
                         {% csrf_token %}
                         <input type="hidden" name="session_id" :value="selectedSlot.sessionId" />
@@ -472,23 +572,25 @@
                       </form>
                     </template>
 
-                    <form method="post" action="{% url 'core:admin_remove_attendee' %}" class="flex items-center gap-2">
-                      {% csrf_token %}
-                      <input type="hidden" name="session_id" :value="selectedSlot.sessionId" />
-                      <input type="hidden" name="attendee_id" :value="attendee.id" />
-                      <input type="hidden" name="attendee_type" :value="attendee.type" />
-                      
-                      <template x-if="attendee.type === 'regular'">
-                        <label class="flex items-center gap-1.5 text-xs text-charcoal/70 cursor-pointer select-none">
-                          <input type="checkbox" name="descontar_clase" value="1" checked class="h-4 w-4 rounded border-olive/30 text-olive focus:ring-olive/20" />
-                          <span>Descontar</span>
-                        </label>
-                      </template>
-                      
-                      <button type="submit" class="rounded-full bg-red-50 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-100 transition-colors">
-                        Quitar
-                      </button>
-                    </form>
+                    <template x-if="!attendee.is_blocked_spot">
+                      <form method="post" action="{% url 'core:admin_remove_attendee' %}" class="flex items-center gap-2">
+                        {% csrf_token %}
+                        <input type="hidden" name="session_id" :value="selectedSlot.sessionId" />
+                        <input type="hidden" name="attendee_id" :value="attendee.id" />
+                        <input type="hidden" name="attendee_type" :value="attendee.type" />
+                        
+                        <template x-if="attendee.type === 'regular'">
+                          <label class="flex items-center gap-1.5 text-xs text-charcoal/70 cursor-pointer select-none">
+                            <input type="checkbox" name="descontar_clase" value="1" checked class="h-4 w-4 rounded border-olive/30 text-olive focus:ring-olive/20" />
+                            <span>Descontar</span>
+                          </label>
+                        </template>
+                        
+                        <button type="submit" class="rounded-full bg-red-50 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-100 transition-colors">
+                          Quitar
+                        </button>
+                      </form>
+                    </template>
                   </div>
                 </div>
               </template>
@@ -516,27 +618,150 @@
               <button type="submit" class="btn-booking-primary w-full">Agendar usuaria</button>
             </form>
 
-            <form method="post" class="space-y-4 rounded-[1.5rem] border border-olive/12 bg-ivory/70 p-5">
-              {% csrf_token %}
-              <input type="hidden" name="session_id" :value="selectedSlot ? selectedSlot.sessionId : ''" />
-              <template x-if="selectedSlot && selectedSlot.isBlocked">
-                <div class="space-y-4">
+            <template x-if="selectedSlot && selectedSlot.isBlocked">
+              <div class="space-y-4 rounded-[1.5rem] border border-red-200 bg-red-50/60 p-5">
+                <div class="rounded-xl border border-red-200 bg-red-100/70 p-3.5 text-xs text-red-950">
+                  <span class="font-bold flex items-center gap-1.5 mb-1">
+                    <span>🚫</span> Motivo del bloqueo completo:
+                  </span>
+                  <span class="text-sm font-medium" x-text="selectedSlot.blockedReason || 'Bloqueada por falta de agendamiento'"></span>
+                </div>
+                <p class="text-xs text-charcoal/70">Esta clase está bloqueada por administración (profesoras y recepción notificadas de no llegar).</p>
+                <form method="post">
+                  {% csrf_token %}
                   <input type="hidden" name="action" value="unblock_class" />
-                  <p class="text-sm text-charcoal/70">Esta clase está bloqueada ahora mismo.</p>
+                  <input type="hidden" name="session_id" :value="selectedSlot.sessionId" />
                   <button type="submit" class="btn-primary w-full">Desbloquear clase</button>
-                </div>
-              </template>
-              <template x-if="selectedSlot && !selectedSlot.isBlocked">
-                <div class="space-y-4">
-                  <input type="hidden" name="action" value="block_class" />
-                  <div>
-                    <label class="text-sm font-medium text-charcoal">Motivo del bloqueo</label>
-                    <textarea name="blocked_reason" rows="4" x-model="blockReason" class="mt-2 block w-full rounded-[1.5rem] border border-olive/15 bg-ivory px-4 py-3 text-sm text-charcoal outline-none transition focus:border-olive focus:ring-2 focus:ring-olive/10" placeholder="Ej: mantenimiento, ajuste de cupos, bloque cerrado por agenda"></textarea>
+                </form>
+              </div>
+            </template>
+
+            <template x-if="selectedSlot && !selectedSlot.isBlocked">
+              <div class="space-y-4 rounded-[1.5rem] border border-olive/12 bg-ivory/70 p-5">
+                <p class="text-xs font-semibold uppercase tracking-luxe text-olive-gold">Opciones de bloqueo</p>
+
+                <!-- Opción A: Bloquear cupos específicos -->
+                <div class="rounded-2xl border border-olive/20 bg-ivory p-4 shadow-sm">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-base">🔒</span>
+                      <p class="text-xs font-bold uppercase tracking-wider text-charcoal">Bloquear cupos para gente específica</p>
+                    </div>
+                    <span class="rounded-full bg-olive/10 px-2 py-0.5 text-[11px] font-bold text-olive" x-text="selectedSlot.availableCount + ' libres'"></span>
                   </div>
-                  <button type="submit" class="btn-primary w-full">Bloquear clase</button>
+                  <p class="mt-1 text-xs text-charcoal/65">
+                    Aparta 1, 2, 3 o más cupos para que nadie los tome desde la web.
+                  </p>
+
+                  <template x-if="selectedSlot.availableCount > 0">
+                    <form method="post" class="mt-3 space-y-3">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="block_spots" />
+                      <input type="hidden" name="session_id" :value="selectedSlot.sessionId" />
+
+                      <div>
+                        <label class="text-xs font-semibold text-charcoal">Cupos a bloquear:</label>
+                        <div class="mt-1.5 flex items-center gap-2">
+                          <template x-for="n in [1, 2, 3]">
+                            <button
+                              type="button"
+                              x-show="n <= selectedSlot.availableCount"
+                              @click="spotsToBlock = n"
+                              class="flex-1 rounded-xl py-2 text-xs font-bold border transition-all"
+                              :class="spotsToBlock === n ? 'bg-olive text-ivory border-olive shadow-sm ring-2 ring-olive/20' : 'bg-ivory/90 text-charcoal border-olive/20 hover:border-olive/40'"
+                              x-text="n + (n === 1 ? ' cupo' : ' cupos')"
+                            ></button>
+                          </template>
+                        </div>
+                        <template x-if="selectedSlot.availableCount > 3">
+                          <div class="mt-2 flex items-center gap-2">
+                            <span class="text-[11px] text-charcoal/60">O cantidad:</span>
+                            <input
+                              type="number"
+                              name="num_spots"
+                              min="1"
+                              :max="selectedSlot.availableCount"
+                              x-model.number="spotsToBlock"
+                              class="w-20 rounded-xl border border-olive/20 bg-white px-2.5 py-1 text-xs font-bold text-center text-charcoal outline-none focus:border-olive"
+                            />
+                            <span class="text-[11px] text-charcoal/60">máx. <span x-text="selectedSlot.availableCount"></span></span>
+                          </div>
+                        </template>
+                        <input type="hidden" name="num_spots" :value="spotsToBlock" x-show="selectedSlot.availableCount <= 3" />
+                      </div>
+
+                      <div>
+                        <label class="text-xs font-semibold text-charcoal">Para quién (opcional)</label>
+                        <input
+                          type="text"
+                          name="contacto"
+                          x-model="spotsBlockContact"
+                          placeholder="Ej: Mariana López / WhatsApp"
+                          class="mt-1 block w-full rounded-xl border border-olive/15 bg-white px-3 py-2 text-xs text-charcoal outline-none transition focus:border-olive focus:ring-1 focus:ring-olive/20"
+                        />
+                      </div>
+
+                      <div>
+                        <label class="text-xs font-semibold text-charcoal">Nota o motivo (opcional)</label>
+                        <input
+                          type="text"
+                          name="nota_bloqueo"
+                          x-model="spotsBlockReason"
+                          placeholder="Ej: Reserva WhatsApp, paga en estudio, etc."
+                          class="mt-1 block w-full rounded-xl border border-olive/15 bg-white px-3 py-2 text-xs text-charcoal outline-none transition focus:border-olive focus:ring-1 focus:ring-olive/20"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        class="btn-primary w-full text-xs py-2.5 shadow-sm"
+                      >
+                        🔒 Bloquear <span x-text="spotsToBlock"></span> cupo<span x-text="spotsToBlock > 1 ? 's' : ''"></span>
+                      </button>
+                    </form>
+                  </template>
+
+                  <template x-if="selectedSlot.availableCount <= 0">
+                    <div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800">
+                      Esta clase ya no tiene cupos disponibles para bloquear.
+                    </div>
+                  </template>
                 </div>
-              </template>
-            </form>
+
+                <!-- Opción B: Bloquear clase completa -->
+                <div class="rounded-2xl border border-charcoal/15 bg-ivory p-4 shadow-sm">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-base">🚫</span>
+                    <p class="text-xs font-bold uppercase tracking-wider text-charcoal">Bloquear clase completa</p>
+                  </div>
+                  <p class="mt-1 text-xs text-charcoal/65">
+                    Cierra el bloque completo (8 cupos). Profesoras y recepción serán notificadas de <strong class="text-red-700">no llegar</strong>.
+                  </p>
+
+                  <form method="post" class="mt-3 space-y-3">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="block_class" />
+                    <input type="hidden" name="session_id" :value="selectedSlot.sessionId" />
+                    <div>
+                      <label class="text-xs font-semibold text-charcoal">Motivo del bloqueo</label>
+                      <textarea
+                        name="blocked_reason"
+                        rows="2"
+                        x-model="blockReason"
+                        class="mt-1 block w-full rounded-xl border border-olive/15 bg-white px-3 py-2 text-xs text-charcoal outline-none transition focus:border-olive focus:ring-1 focus:ring-olive/20"
+                        placeholder="Por defecto: Bloqueada por falta de agendamiento"
+                      ></textarea>
+                    </div>
+                    <button
+                      type="submit"
+                      class="w-full rounded-full bg-stone-800 px-4 py-2.5 text-xs font-bold text-ivory transition-colors hover:bg-stone-900 shadow-sm"
+                    >
+                      🚫 Bloquear clase completa
+                    </button>
+                  </form>
+                </div>
+              </div>
+            </template>
           </div>
         </div>
       </div>

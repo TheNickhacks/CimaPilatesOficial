@@ -1,25 +1,57 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <title>Renueva tu plan en Cima Pilates</title>
-</head>
-<body style="font-family: sans-serif; background-color: #F7F3EA; padding: 20px; color: #212426;">
-  <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; padding: 30px; border-radius: 16px; border: 1px solid rgba(111, 122, 62, 0.2);">
-    <h2 style="color: #6F7A3E; margin-top: 0;">¡Hola, {{ full_name }}!</h2>
-    <p>Queremos avisarte que te queda <strong>sólo 1 clase disponible</strong> en tu plan <strong>{{ plan_name }} ({{ period_label }})</strong> en Cima Pilates.</p>
-    <p>Para no perder la continuidad de tus entrenamientos y asegurar tu cupo para la siguiente etapa, te invitamos a renovar tu plan ahora mismo.</p>
-    {% if payment_link %}
-    <div style="margin: 30px 0; text-align: center;">
-      <a href="{{ payment_link }}" target="_blank" style="background-color: #23331C; color: #ffffff; padding: 14px 28px; border-radius: 99px; text-decoration: none; font-weight: bold; display: inline-block;">Realizar Pago y Renovar Plan</a>
+<html>
+<body style="margin:0;padding:0;background:#ebe9d8;font-family:Arial,sans-serif;color:#212426;">
+  <div style="max-width:640px;margin:0 auto;padding:32px 20px;">
+    <!-- Top card (Dark Olive / Forest) -->
+    <div style="background:#51604d;color:#f4f3e6;border-radius:28px;padding:32px;">
+      <p style="margin:0;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#edefab;">CIMA PILATES</p>
+      <h1 style="margin:16px 0 0;font-size:30px;font-weight:400;line-height:1.2;">Holaaa! 💚✨</h1>
+      <p style="margin:14px 0 0;line-height:1.7;font-size:16px;">¡Nos encanta que seas parte de nuestra comunidad CIMA! 🫶🏻</p>
     </div>
-    {% endif %}
-    <p>También puedes ingresar directamente a tu panel de alumna para gestionar tu renovación:</p>
-    <p style="text-align: center;">
-      <a href="{{ site_url }}/dashboard/alumna/?open_plan=1#solicitud-plan" style="color: #6F7A3E; font-weight: bold;">Ir a mi Panel de Alumna</a>
-    </p>
-    <hr style="border: none; border-top: 1px solid #eee; margin: 30px 0;">
-    <p style="font-size: 12px; color: #777;">Cima Pilates SpA — Estudio Boutique de Pilates Reformer.<br>Si tienes dudas, responde directamente a este correo.</p>
+
+    <!-- Main content card (Cream) -->
+    <div style="background:#f4f3e6;border-radius:28px;padding:32px;margin-top:16px;">
+      <p style="margin:0;line-height:1.7;font-size:15px;">
+        Queremos recordarte que te queda <strong>solo 1 clase disponible</strong> en tu <strong>{{ plan_name }} ({{ period_label }})</strong>.
+      </p>
+
+      <p style="margin:16px 0 0;line-height:1.7;font-size:15px;">
+        Y como queremos seguir acompañándote en cada movimiento, te invitamos a <strong>renovar tu plan y continuar disfrutando de tus clases de Pilates Reformer con nosotros.</strong> 🤍
+      </p>
+
+      <!-- Highlight Card -->
+      <div style="margin:24px 0;background:#ffffff;border:1px solid rgba(81,96,77,0.15);border-radius:20px;padding:22px;text-align:center;">
+        <p style="margin:0;font-size:16px;font-weight:bold;color:#51604d;">✨ ¡Que tu última clase no sea la última!</p>
+        <p style="margin:10px 0 0;line-height:1.6;font-size:14px;color:#212426;">
+          Renueva tu plan y sigue regalándote esos 50 minutitos para ti, para moverte, desconectarte de la rutina y sentirte cada día mejor.
+        </p>
+      </div>
+
+      <!-- Action Button -->
+      <div style="margin:28px 0;text-align:center;">
+        <a href="{{ payment_link }}" target="_blank" style="display:inline-block;background:#51604d;color:#f4f3e6;text-decoration:none;font-weight:bold;font-size:15px;padding:14px 34px;border-radius:999px;box-shadow:0 4px 12px rgba(81,96,77,0.25);">
+          💚 RENOVAR MI PLAN
+        </a>
+      </div>
+
+      <p style="margin:16px 0 0;line-height:1.7;font-size:14px;text-align:center;">
+        También puedes ingresar directamente a tu <a href="{{ student_panel_url }}" style="color:#51604d;font-weight:bold;text-decoration:underline;">panel de alumna</a> para gestionar tu renovación.
+      </p>
+
+      <p style="margin:24px 0 0;line-height:1.7;font-size:15px;">
+        ¡Nos encanta verte avanzar y esperamos seguir compartiendo muchas clases más contigo! 🥹
+      </p>
+
+      <p style="margin:20px 0 0;line-height:1.7;font-size:15px;">
+        Con cariño,<br>
+        <strong>Equipo CIMA Pilates 💚</strong>
+      </p>
+
+      <hr style="border:none;border-top:1px solid rgba(81,96,77,0.15);margin:28px 0 16px;">
+      <p style="margin:0;font-size:12px;color:#777;line-height:1.5;text-align:center;">
+        Cima Pilates SpA — Estudio Boutique de Pilates Reformer.<br>
+        Si tienes dudas, responde directamente a este correo o escríbenos a {{ reply_to_email }}.
+      </p>
+    </div>
   </div>
 </body>
 </html>

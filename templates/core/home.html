@@ -258,9 +258,9 @@
         </div>
 
         <!-- Columna Derecha: Imagen Premium -->
-        <div class="relative overflow-hidden rounded-[2.5rem] border border-olive/10 shadow-sm">
-          <img src="{% static 'img/hero-reformer.png' %}" alt="Mujer en reformer"
-            class="h-full w-full max-h-[520px] object-cover object-center img-sharp" />
+        <div class="relative overflow-hidden rounded-[2.5rem] border border-olive/10 shadow-sm img-crisp-container">
+          <img src="{% static 'img/hero-reformer.jpg' %}" alt="Mujer en reformer"
+            class="h-full w-full min-h-[440px] sm:min-h-[500px] lg:min-h-[560px] max-h-[620px] object-cover object-center img-sharp" />
           <!-- Watermark logo exactly like in the picture -->
           <div class="absolute right-8 top-8 opacity-25 select-none pointer-events-none text-right">
             <p class="font-serif text-3xl uppercase tracking-[0.25em] text-forest leading-none">Cima</p>
@@ -319,7 +319,7 @@
       <div class="grid gap-0 overflow-hidden rounded-[2.5rem] border border-forest/10 lg:grid-cols-2">
         <!-- Izquierda: Imagen Studio Room -->
         <div class="relative w-full min-h-[380px] lg:min-h-[480px] h-full">
-          <img src="{% static 'img/studio-room.png' %}" alt="Sala de reformer Cima Pilates"
+          <img src="{% static 'img/studio-room.jpg' %}" alt="Sala de reformer Cima Pilates"
             class="absolute inset-0 h-full w-full object-cover object-center img-sharp" />
         </div>
         <!-- Derecha: Texto y Contenido -->
@@ -429,7 +429,7 @@
         </div>
         <!-- Derecha: Imagen Wellness Women -->
         <div class="relative w-full min-h-[380px] lg:min-h-[480px] h-full">
-          <img src="{% static 'img/wellness-women.png' %}" alt="Alumna sonriente en Cima Pilates"
+          <img src="{% static 'img/wellness-women.jpg' %}" alt="Alumna sonriente en Cima Pilates"
             class="absolute inset-0 h-full w-full object-cover object-center img-sharp" />
         </div>
       </div>
@@ -442,26 +442,26 @@
       <p class="font-serif text-2xl text-forest">Conecta con nuestra comunidad</p>
       <p class="text-xs font-semibold uppercase tracking-widest text-sand mt-1">@cima.pilates</p>
 
-      <div class="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-5">
-        <div class="overflow-hidden rounded-2xl shadow-sm aspect-square border border-forest/5">
-          <img src="{% static 'img/studio-room.png' %}" alt="Reformer room"
-            class="h-full w-full object-cover img-sharp transition-transform duration-500 hover:scale-105" />
+      <div class="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-5 sm:gap-5">
+        <div class="overflow-hidden rounded-2xl shadow-sm aspect-[4/5] border border-forest/5 img-crisp-container">
+          <img src="{% static 'img/studio-room.jpg' %}" alt="Sala de reformer"
+            class="h-full w-full object-cover object-center img-sharp transition-transform duration-500 hover:scale-105" />
         </div>
-        <div class="overflow-hidden rounded-2xl shadow-sm aspect-square border border-forest/5">
-          <img src="{% static 'img/cta-studio.png' %}" alt="Candles detail"
-            class="h-full w-full object-cover img-sharp transition-transform duration-500 hover:scale-105" />
+        <div class="overflow-hidden rounded-2xl shadow-sm aspect-[4/5] border border-forest/5 img-crisp-container">
+          <img src="{% static 'img/cta-studio.jpg' %}" alt="Detalle implementos reformer"
+            class="h-full w-full object-cover object-center img-sharp transition-transform duration-500 hover:scale-105" />
         </div>
-        <div class="overflow-hidden rounded-2xl shadow-sm aspect-square border border-forest/5">
-          <img src="{% static 'img/hero-reformer.png' %}" alt="Stretching woman"
-            class="h-full w-full object-cover img-sharp transition-transform duration-500 hover:scale-105" />
+        <div class="overflow-hidden rounded-2xl shadow-sm aspect-[4/5] border border-forest/5 img-crisp-container">
+          <img src="{% static 'img/hero-reformer.jpg' %}" alt="Alumnas Cima Pilates"
+            class="h-full w-full object-cover object-[center_28%] img-sharp transition-transform duration-500 hover:scale-105" />
         </div>
-        <div class="overflow-hidden rounded-2xl shadow-sm aspect-square border border-forest/5">
-          <img src="{% static 'img/detail-reformer.png' %}" alt="Reformer equipment detail"
-            class="h-full w-full object-cover img-sharp transition-transform duration-500 hover:scale-105" />
+        <div class="overflow-hidden rounded-2xl shadow-sm aspect-[4/5] border border-forest/5 img-crisp-container">
+          <img src="{% static 'img/detail-reformer.jpg' %}" alt="Resortes y equipamiento reformer"
+            class="h-full w-full object-cover object-center img-sharp transition-transform duration-500 hover:scale-105" />
         </div>
-        <div class="overflow-hidden rounded-2xl shadow-sm aspect-square border border-forest/5">
-          <img src="{% static 'img/wellness-women.png' %}" alt="Lit reformer room"
-            class="h-full w-full object-cover img-sharp transition-transform duration-500 hover:scale-105" />
+        <div class="overflow-hidden rounded-2xl shadow-sm aspect-[4/5] border border-forest/5 img-crisp-container">
+          <img src="{% static 'img/wellness-women.jpg' %}" alt="Clase de reformer en acción"
+            class="h-full w-full object-cover object-[center_28%] img-sharp transition-transform duration-500 hover:scale-105" />
         </div>
       </div>
     </div>
@@ -758,7 +758,7 @@
 
   <!-- VISÍTANOS -->
   <section id="visita" class="relative overflow-hidden">
-    <div class="absolute inset-0 bg-cover bg-center" style="background-image:url('{% static 'img/cta-studio.png' %}');">
+    <div class="absolute inset-0 bg-cover bg-center" style="background-image:url('{% static 'img/cta-studio.jpg' %}');">
     </div>
     <div class="absolute inset-0 bg-forest/80"></div>
     <div class="relative mx-auto max-w-7xl px-5 py-20 lg:px-8 lg:py-28">

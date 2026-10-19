@@ -1,11 +1,26 @@
-Hola {{ full_name }},
+Holaaa! 💚✨
 
-Queremos avisarte que te queda sólo 1 clase disponible en tu plan {{ plan_name }} ({{ period_label }}) en Cima Pilates.
+¡Nos encanta que seas parte de nuestra comunidad CIMA! 🫶🏻
 
-Para no perder la continuidad de tus entrenamientos y asegurar tu cupo, te invitamos a renovar tu plan:
-Link de pago: {{ payment_link }}
+Queremos recordarte que te queda solo 1 clase disponible en tu {{ plan_name }} ({{ period_label }}).
 
-O gestiona tu renovación desde tu panel de alumna: {{ site_url }}/dashboard/alumna/?open_plan=1#solicitud-plan
+Y como queremos seguir acompañándote en cada movimiento, te invitamos a renovar tu plan y continuar disfrutando de tus clases de Pilates Reformer con nosotros. 🤍
 
-Un saludo,
-Equipo Cima Pilates
+✨ ¡Que tu última clase no sea la última!
+
+Renueva tu plan y sigue regalándote esos 50 minutitos para ti, para moverte, desconectarte de la rutina y sentirte cada día mejor.
+
+* 💚 RENOVAR MI PLAN:
+{{ payment_link }}
+
+También puedes ingresar directamente a tu panel de alumna para gestionar tu renovación:
+{{ student_panel_url }}
+
+¡Nos encanta verte avanzar y esperamos seguir compartiendo muchas clases más contigo! 🥹
+
+Con cariño,  
+Equipo CIMA Pilates 💚
+
+---
+Cima Pilates SpA — Estudio Boutique de Pilates Reformer.
+Si tienes dudas, responde directamente a este correo o escríbenos a {{ reply_to_email }}.

@@ -1,0 +1,53 @@
+<html>
+<body style="margin:0;padding:0;background:#ebe9d8;font-family:Arial,sans-serif;color:#212426;">
+  <div style="max-width:640px;margin:0 auto;padding:32px 20px;">
+    <!-- Top card (Dark Olive / Forest) -->
+    <div style="background:#51604d;color:#f4f3e6;border-radius:28px;padding:32px;">
+      <p style="margin:0;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#edefab;">CIMA PILATES</p>
+      <h1 style="margin:16px 0 0;font-size:30px;font-weight:400;line-height:1.2;">¡Tu plan está confirmado! 💚✨</h1>
+      <p style="margin:14px 0 0;line-height:1.7;font-size:16px;">Hola {{ full_name }}, ¡tu activación ha sido procesada con éxito!</p>
+    </div>
+
+    <!-- Main content card (Cream) -->
+    <div style="background:#f4f3e6;border-radius:28px;padding:32px;margin-top:16px;">
+      <p style="margin:0;line-height:1.7;font-size:15px;">
+        Nos alegra confirmarte que tu plan <strong>{{ plan_name }} ({{ period_label }})</strong> ya se encuentra activo y listo para ser utilizado en CIMA Pilates.
+      </p>
+
+      <!-- Highlight Card -->
+      <div style="margin:24px 0;background:#ffffff;border:1px solid rgba(81,96,77,0.15);border-radius:20px;padding:22px;">
+        <p style="margin:0;font-size:16px;font-weight:bold;color:#51604d;">✨ ¡Todo listo para entrenar!</p>
+        <p style="margin:10px 0 0;line-height:1.6;font-size:14px;color:#212426;">
+          Ya puedes acceder a tu panel de alumna para revisar tus cupos y reservar tus horarios en nuestras clases de Pilates Reformer.
+        </p>
+      </div>
+
+      <!-- Action Button -->
+      <div style="margin:28px 0;text-align:center;">
+        <a href="{{ schedule_url }}" target="_blank" style="display:inline-block;background:#51604d;color:#f4f3e6;text-decoration:none;font-weight:bold;font-size:15px;padding:14px 34px;border-radius:999px;box-shadow:0 4px 12px rgba(81,96,77,0.25);">
+          💚 AGENDAR MIS CLASES
+        </a>
+      </div>
+
+      <p style="margin:16px 0 0;line-height:1.7;font-size:14px;">
+        Recuerda que desde tu panel de alumna podrás gestionar tus reservas, revisar tus asistencias y consultar los cupos disponibles en cualquier momento.
+      </p>
+
+      <p style="margin:24px 0 0;line-height:1.7;font-size:15px;">
+        ¡Nos encanta tenerte en nuestra comunidad y estamos felices de acompañarte en cada movimiento! 🫶🏻
+      </p>
+
+      <p style="margin:20px 0 0;line-height:1.7;font-size:15px;">
+        Con cariño,<br>
+        <strong>Equipo CIMA Pilates 💚</strong>
+      </p>
+
+      <hr style="border:none;border-top:1px solid rgba(81,96,77,0.15);margin:28px 0 16px;">
+      <p style="margin:0;font-size:12px;color:#777;line-height:1.5;text-align:center;">
+        Cima Pilates SpA — Estudio Boutique de Pilates Reformer.<br>
+        Si tienes dudas o consultas, responde directamente a este correo o escríbenos a {{ reply_to_email }}.
+      </p>
+    </div>
+  </div>
+</body>
+</html>

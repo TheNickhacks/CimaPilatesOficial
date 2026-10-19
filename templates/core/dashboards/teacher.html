@@ -165,21 +165,34 @@
                   {% for slot in row.cells %}
                     <div>
                       {% if slot %}
-                        <a href="?month={{ teacher_selected_month }}&session={{ slot.session.id }}#detalle-clase" class="group flex h-full min-h-[112px] flex-col justify-between rounded-[1.1rem] border p-3 text-left transition-all hover:-translate-y-0.5 hover:shadow-sm {% if slot.is_selected %}border-olive bg-olive text-ivory shadow-sm{% else %}border-olive/12 bg-ivory/70 text-charcoal{% endif %}">
+                        <a href="?month={{ teacher_selected_month }}&session={{ slot.session.id }}#detalle-clase" class="group flex h-full min-h-[112px] flex-col justify-between rounded-[1.1rem] border p-3 text-left transition-all hover:-translate-y-0.5 hover:shadow-sm {% if slot.session.is_blocked %}{% if slot.is_selected %}border-red-600 bg-red-900/90 text-ivory shadow-sm{% else %}border-red-300 bg-red-50/90 text-charcoal hover:border-red-400{% endif %}{% elif slot.is_selected %}border-olive bg-olive text-ivory shadow-sm{% else %}border-olive/12 bg-ivory/70 text-charcoal{% endif %}">
                           <div class="flex items-start justify-between gap-3">
                             <div>
                               <p class="font-serif text-lg leading-none">{{ slot.starts_at_local|date:"H:i" }}</p>
-                              <p class="mt-1 text-xs {% if slot.is_selected %}text-ivory/75{% else %}text-charcoal/60{% endif %}">{{ slot.ends_at_local|date:"H:i" }}</p>
+                              <p class="mt-1 text-xs {% if slot.is_selected %}text-ivory/75{% elif slot.session.is_blocked %}text-red-700{% else %}text-charcoal/60{% endif %}">{{ slot.ends_at_local|date:"H:i" }}</p>
                             </div>
-                            <span class="shrink-0 self-start rounded-full px-2 py-0.5 text-[9px] font-medium uppercase tracking-wider leading-none {% if slot.student_count %}{% if slot.is_selected %}bg-ivory/15 text-ivory{% else %}bg-olive/10 text-olive{% endif %}{% else %}{% if slot.is_selected %}bg-ivory/10 text-ivory{% else %}bg-cloud/70 text-charcoal/70{% endif %}{% endif %}">
-                              {% if slot.student_count %}Con alumnas{% else %}Sin alumnas{% endif %}
-                            </span>
+                            {% if slot.session.is_blocked %}
+                              <span class="shrink-0 self-start rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider leading-none {% if slot.is_selected %}bg-red-800 text-ivory border border-red-700{% else %}bg-red-100 text-red-800 border border-red-200{% endif %}">
+                                Bloqueada
+                              </span>
+                            {% else %}
+                              <span class="shrink-0 self-start rounded-full px-2 py-0.5 text-[9px] font-medium uppercase tracking-wider leading-none {% if slot.student_count %}{% if slot.is_selected %}bg-ivory/15 text-ivory{% else %}bg-olive/10 text-olive{% endif %}{% else %}{% if slot.is_selected %}bg-ivory/10 text-ivory{% else %}bg-cloud/70 text-charcoal/70{% endif %}{% endif %}">
+                                {% if slot.student_count %}Con alumnas{% else %}Sin alumnas{% endif %}
+                              </span>
+                            {% endif %}
                           </div>
-                          <div class="mt-4 space-y-1 text-xs {% if slot.is_selected %}text-ivory/80{% else %}text-charcoal/60{% endif %}">
-                            <p>{{ slot.student_count }} alumnas</p>
-                            <p>{{ slot.attendance_present_count }} presentes marcadas</p>
-                            {% if slot.single_class_count %}<p>{{ slot.single_class_count }} clase(s) suelta(s)</p>{% endif %}
-                          </div>
+                          {% if slot.session.is_blocked %}
+                            <div class="mt-3 space-y-1 text-xs {% if slot.is_selected %}text-ivory/95{% else %}text-red-800{% endif %}">
+                              <p class="font-bold flex items-center gap-1">🚫 {{ slot.session.blocked_reason|default:"Bloqueada por falta de agendamiento" }}</p>
+                              <p class="text-[11px] font-medium {% if slot.is_selected %}text-red-200{% else %}text-red-700{% endif %}">No debes llegar en este horario</p>
+                            </div>
+                          {% else %}
+                            <div class="mt-4 space-y-1 text-xs {% if slot.is_selected %}text-ivory/80{% else %}text-charcoal/60{% endif %}">
+                              <p>{{ slot.student_count }} alumnas</p>
+                              <p>{{ slot.attendance_present_count }} presentes marcadas</p>
+                              {% if slot.single_class_count %}<p>{{ slot.single_class_count }} clase(s) suelta(s)</p>{% endif %}
+                            </div>
+                          {% endif %}
                         </a>
                       {% else %}
                         <div class="h-full min-h-[112px] rounded-[1.1rem] border border-dashed border-olive/10 bg-ivory/35"></div>
@@ -218,21 +231,44 @@
       </div>
       {% if selected_teacher_session %}
         <div class="grid gap-3 sm:grid-cols-3">
-          <div class="rounded-[1.2rem] border border-olive/10 bg-ivory/70 px-4 py-3">
-            <p class="text-[11px] font-medium uppercase tracking-luxe text-olive-gold">Alumnas</p>
+          <div class="rounded-[1.2rem] border {% if selected_teacher_session.is_blocked %}border-red-200 bg-red-50/70{% else %}border-olive/10 bg-ivory/70{% endif %} px-4 py-3">
+            <p class="text-[11px] font-medium uppercase tracking-luxe {% if selected_teacher_session.is_blocked %}text-red-800{% else %}text-olive-gold{% endif %}">Alumnas</p>
             <p class="mt-2 font-serif text-2xl text-charcoal">{{ selected_teacher_stats.student_count }}</p>
           </div>
-          <div class="rounded-[1.2rem] border border-olive/10 bg-ivory/70 px-4 py-3">
-            <p class="text-[11px] font-medium uppercase tracking-luxe text-olive-gold">Total reservas</p>
+          <div class="rounded-[1.2rem] border {% if selected_teacher_session.is_blocked %}border-red-200 bg-red-50/70{% else %}border-olive/10 bg-ivory/70{% endif %} px-4 py-3">
+            <p class="text-[11px] font-medium uppercase tracking-luxe {% if selected_teacher_session.is_blocked %}text-red-800{% else %}text-olive-gold{% endif %}">Total reservas</p>
             <p class="mt-2 font-serif text-2xl text-charcoal">{{ selected_teacher_stats.total_count }}</p>
           </div>
-          <div class="rounded-[1.2rem] border border-olive/10 bg-ivory/70 px-4 py-3">
-            <p class="text-[11px] font-medium uppercase tracking-luxe text-olive-gold">Cupos libres</p>
-            <p class="mt-2 font-serif text-2xl text-charcoal">{{ selected_teacher_stats.capacity_left }}</p>
+          <div class="rounded-[1.2rem] border {% if selected_teacher_session.is_blocked %}border-red-200 bg-red-50/70{% else %}border-olive/10 bg-ivory/70{% endif %} px-4 py-3">
+            <p class="text-[11px] font-medium uppercase tracking-luxe {% if selected_teacher_session.is_blocked %}text-red-800{% else %}text-olive-gold{% endif %}">Estado</p>
+            <p class="mt-2 font-serif text-xl {% if selected_teacher_session.is_blocked %}text-red-700 font-bold{% else %}text-charcoal{% endif %}">
+              {% if selected_teacher_session.is_blocked %}Bloqueada{% else %}{{ selected_teacher_stats.capacity_left }} libres{% endif %}
+            </p>
           </div>
         </div>
       {% endif %}
     </div>
+
+    {% if selected_teacher_session and selected_teacher_session.is_blocked %}
+      <div class="mt-6 rounded-[1.6rem] border-2 border-red-200 bg-red-50 p-6 shadow-sm">
+        <div class="flex items-start gap-4">
+          <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-red-100 text-2xl">
+            🚫
+          </div>
+          <div class="flex-1">
+            <span class="inline-flex rounded-full bg-red-200/80 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-red-900">
+              Clase Bloqueada por Administración
+            </span>
+            <h3 class="mt-2 font-serif text-2xl font-medium text-red-950">
+              {{ selected_teacher_session.display_blocked_reason|default:selected_teacher_session.blocked_reason|default:"Bloqueada por falta de agendamiento" }}
+            </h3>
+            <p class="mt-2 text-sm leading-relaxed text-red-900/90 font-medium">
+              Esta clase se encuentra bloqueada por la administración. <strong class="underline font-bold">No debes llegar ni presentarte en este horario al estudio.</strong>
+            </p>
+          </div>
+        </div>
+      </div>
+    {% endif %}
 
     {% if selected_teacher_session %}
       <div class="mt-8 grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">

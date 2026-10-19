@@ -685,13 +685,20 @@ def _build_teacher_schedule_context(teacher, selected_session_id=None, selected_
 				"present": attendance_record.present if attendance_record is not None else False,
 			})
 		for booking in single_bookings:
+			is_blocked_spot = (
+				getattr(booking, "tipo_clase", "") == "bloqueo"
+				or getattr(booking, "tipo_clase", "") == SingleClassType.BLOQUEO
+				or "cupo bloqueado" in (booking.nombre or "").lower()
+				or (booking.email or "").startswith("bloqueo_")
+			)
 			attendees_list.append({
-				"type": "Clase suelta",
+				"type": "Cupo bloqueado" if is_blocked_spot else "Clase suelta",
 				"name": f"{booking.nombre or ''} {booking.apellido or ''}".strip() or booking.email,
-				"email": booking.email or "",
+				"email": "" if is_blocked_spot else (booking.email or ""),
 				"telefono": getattr(booking, "telefono", "") or "",
 				"note": getattr(booking, "notas", None) or "",
 				"present": getattr(booking, "asistio", False),
+				"is_blocked_spot": is_blocked_spot,
 			})
 		schedule_days[-1]["slots"].append(
 			{
@@ -710,6 +717,8 @@ def _build_teacher_schedule_context(teacher, selected_session_id=None, selected_
 				"is_selected": selected_session_id == session.id,
 				"teacher_note_preview": (notes_by_session.get(session.id).note[:80] if notes_by_session.get(session.id) else ""),
 				"session_id": session.id,
+				"is_blocked": session.is_blocked,
+				"blocked_reason": _get_display_blocked_reason(session),
 				"attendees_list": attendees_list,
 				"attendees_list_json": json.dumps(attendees_list, ensure_ascii=False, default=str),
 			}
@@ -765,7 +774,10 @@ def _build_teacher_schedule_context(teacher, selected_session_id=None, selected_
 			calendar_weeks,
 			preferred_session_id=selected_session.id if selected_session else None,
 		),
-		"selected_teacher_session": selected_session,
+		"selected_teacher_session": (
+			setattr(selected_session, "display_blocked_reason", _get_display_blocked_reason(selected_session)) or selected_session
+			if selected_session else None
+		),
 		"selected_teacher_session_local_start": _get_session_local_datetime(selected_session.starts_at) if selected_session else None,
 		"selected_teacher_session_local_end": _get_session_local_datetime(selected_session.ends_at) if selected_session else None,
 		"selected_teacher_session_students": selected_attendance,
@@ -911,11 +923,20 @@ def _get_booking_close_delta(class_session):
 	return timedelta(hours=3)
 
 
+def _get_display_blocked_reason(class_session):
+	if not getattr(class_session, "is_blocked", False):
+		return ""
+	reason = (getattr(class_session, "blocked_reason", "") or "").strip()
+	if not reason or reason.lower().startswith("bloqueado por administrac") or reason.lower().startswith("bloqueada por administrac"):
+		return "Bloqueada por falta de agendamiento"
+	return reason
+
+
 def _booking_window_allows_session(class_session, now=None):
 	now = now or timezone.now()
 	starts_at = _get_session_local_datetime(class_session.starts_at)
 	if getattr(class_session, "is_blocked", False):
-		return False, class_session.blocked_reason or "Este bloque fue bloqueado por administración."
+		return False, _get_display_blocked_reason(class_session)
 	if starts_at.weekday() == 6:
 		return False, "No hay clases disponibles los domingos."
 	holiday_name = holidays_cl.get_holiday_name(starts_at.date())
@@ -2095,6 +2116,14 @@ def admin_dashboard(request):
 				details=f"Activación directa admin: {plan.nombre} ({plan_request.get_periodo_display()})",
 			)
 
+			from .emails import send_plan_confirmed_email
+			send_plan_confirmed_email(
+				email=student.email,
+				full_name=student.get_full_name() or student.email,
+				plan_name=plan.nombre,
+				period_label=plan_request.get_periodo_display(),
+			)
+
 			messages.success(
 				request,
 				f"¡El plan '{plan.nombre}' ({plan_request.get_periodo_display()}) fue activado exitosamente para {student.get_full_name() or student.email}!"
@@ -2121,6 +2150,13 @@ def admin_dashboard(request):
 							target_user=plan_request.user,
 							plan_request=plan_request,
 							details=f"{plan_request.plan.nombre} · {plan_request.get_periodo_display()}",
+						)
+						from .emails import send_plan_confirmed_email
+						send_plan_confirmed_email(
+							email=plan_request.user.email,
+							full_name=plan_request.user.get_full_name() or plan_request.user.email,
+							plan_name=plan_request.plan.nombre,
+							period_label=plan_request.get_periodo_display(),
 						)
 						messages.success(request, "La solicitud fue confirmada y el plan quedó vigente.")
 					else:
@@ -2377,6 +2413,13 @@ def reception_dashboard(request):
 							plan_request=plan_request,
 							details=f"{plan_request.plan.nombre} · {plan_request.get_periodo_display()}",
 						)
+						from .emails import send_plan_confirmed_email
+						send_plan_confirmed_email(
+							email=plan_request.user.email,
+							full_name=plan_request.user.get_full_name() or plan_request.user.email,
+							plan_name=plan_request.plan.nombre,
+							period_label=plan_request.get_periodo_display(),
+						)
 						messages.success(request, "La solicitud fue confirmada y el plan quedó vigente.")
 					else:
 						plan_request.estado = PlanRequestStatus.REJECTED
@@ -2580,7 +2623,7 @@ def admin_schedule_view(request):
 						if class_session.is_blocked:
 							active_plan = _get_active_plan_request(student)
 							if active_plan is None:
-								messages.error(request, class_session.blocked_reason or "La clase está bloqueada por administración.")
+								messages.error(request, class_session.blocked_reason or "La clase está bloqueada por falta de agendamiento.")
 								return redirect("core:admin_schedule")
 							else:
 								nota = f"[Agendada en clase bloqueada con plan vendido] {nota or ''}".strip()
@@ -2595,10 +2638,29 @@ def admin_schedule_view(request):
 							class_session=class_session,
 							details=f"Reserva manual #{reservation.id}: {nota}",
 						)
+						active_plan_req = _get_active_plan_request(student)
+						if active_plan_req is not None:
+							allowed_total = _get_allowed_reservations_total(student, active_plan_req)
+							used_total = _get_user_plan_usage_count(student, active_plan_req)
+							if (allowed_total - used_total) == 1:
+								from .emails import send_plan_renewal_reminder_email
+								payment_link = (
+									active_plan_req.plan.link_pago_mensual if active_plan_req.periodo == PlanBillingPeriod.MONTHLY else
+									active_plan_req.plan.link_pago_trimestral if active_plan_req.periodo == PlanBillingPeriod.QUARTERLY else
+									active_plan_req.plan.link_pago_semestral if active_plan_req.periodo == PlanBillingPeriod.SEMESTER else
+									active_plan_req.plan.link_pago
+								)
+								send_plan_renewal_reminder_email(
+									email=student.email,
+									full_name=student.get_full_name() or student.email,
+									plan_name=active_plan_req.plan.nombre,
+									period_label=active_plan_req.get_periodo_display(),
+									payment_link=payment_link,
+								)
 						messages.success(request, "La usuaria quedó agendada en la clase.")
 					else:
 						if class_session.is_blocked:
-							messages.error(request, class_session.blocked_reason or "La clase está bloqueada por administración.")
+							messages.error(request, class_session.blocked_reason or "La clase está bloqueada por falta de agendamiento.")
 							return redirect("core:admin_schedule")
 						if SingleClassBooking.objects.filter(
 							class_session=class_session,
@@ -2630,21 +2692,103 @@ def admin_schedule_view(request):
 				messages.error(request, "No encontramos la clase seleccionada.")
 			return redirect("core:admin_schedule")
 
-		if action in {"block_class", "unblock_class"}:
+		if action in {"block_class", "unblock_class", "block_spots", "unblock_all_spots"}:
 			try:
 				session_id = int(request.POST.get("session_id") or "")
 			except (TypeError, ValueError):
 				session_id = None
-			blocked_reason = (request.POST.get("blocked_reason") or "").strip() or None
 			if session_id is None:
 				messages.error(request, "No encontramos la clase seleccionada.")
 				return redirect("core:admin_schedule")
 			try:
 				with transaction.atomic():
 					class_session = ClassSession.objects.select_for_update().get(pk=session_id)
-					if action == "block_class":
+					if action == "block_spots":
+						if class_session.is_blocked:
+							messages.error(request, "Esta clase ya está completamente bloqueada.")
+							return redirect("core:admin_schedule")
+						try:
+							num_spots = int(request.POST.get("num_spots") or "1")
+						except (TypeError, ValueError):
+							num_spots = 1
+						if num_spots < 1:
+							messages.error(request, "Debes indicar al menos 1 cupo para bloquear.")
+							return redirect("core:admin_schedule")
+
+						current_occupancy = (
+							ClassReservation.objects.filter(class_session=class_session).count()
+							+ SingleClassBooking.objects.filter(
+								class_session=class_session,
+								estado__in=ACTIVE_SINGLE_CLASS_STATUSES,
+							).count()
+						)
+						available_spots = max(class_session.capacidad_maxima - current_occupancy, 0)
+						if available_spots <= 0:
+							messages.error(request, "Este bloque ya completó todos sus cupos y no tiene espacios disponibles para bloquear.")
+							return redirect("core:admin_schedule")
+						if num_spots > available_spots:
+							messages.error(request, f"Solo puedes bloquear hasta {available_spots} cupos en esta clase.")
+							return redirect("core:admin_schedule")
+
+						contacto = (request.POST.get("contacto") or "").strip()
+						nota_bloqueo = (request.POST.get("nota_bloqueo") or "").strip()
+						timestamp = int(timezone.now().timestamp())
+						for i in range(1, num_spots + 1):
+							label_num = f" #{i}" if num_spots > 1 else ""
+							spot_name = f"Cupo Bloqueado{label_num}"
+							if contacto:
+								spot_name = f"Cupo: {contacto}{label_num}"
+							notas_full = nota_bloqueo or "Bloqueado por administración para gente específica"
+							if contacto and contacto not in notas_full:
+								notas_full = f"{notas_full} (Contacto: {contacto})"
+
+							SingleClassBooking.objects.create(
+								class_session=class_session,
+								nombre=spot_name[:100],
+								apellido="",
+								rut="99999999-9",
+								email=f"bloqueo_{class_session.id}_{timestamp}_{i}@cima.local",
+								telefono="",
+								notas=notas_full,
+								metodo_pago=PaymentMethod.IN_STUDIO,
+								tipo_clase=SingleClassType.BLOQUEO,
+								estado=SingleClassBookingStatus.CONFIRMED,
+							)
+
+						_log_admin_action(
+							request.user,
+							AdminActionType.CLASS_BLOCKED,
+							class_session=class_session,
+							details=f"Se bloquearon {num_spots} cupo(s) para gente específica. {nota_bloqueo or ''}".strip(),
+						)
+						messages.success(request, f"Se bloquearon exitosamente {num_spots} cupo{'s' if num_spots > 1 else ''} en la clase.")
+
+					elif action == "unblock_all_spots":
+						blocked_bookings = SingleClassBooking.objects.select_for_update().filter(
+							class_session=class_session,
+						).filter(
+							models.Q(tipo_clase=SingleClassType.BLOQUEO)
+							| models.Q(tipo_clase="bloqueo")
+							| models.Q(email__startswith="bloqueo_")
+							| models.Q(nombre__icontains="cupo bloqueado")
+						)
+						deleted_count = blocked_bookings.count()
+						if deleted_count > 0:
+							blocked_bookings.delete()
+							_log_admin_action(
+								request.user,
+								AdminActionType.CLASS_UNBLOCKED,
+								class_session=class_session,
+								details=f"Se liberaron todos los {deleted_count} cupos bloqueados por administración.",
+							)
+							messages.success(request, f"Se liberaron exitosamente los {deleted_count} cupos bloqueados.")
+						else:
+							messages.info(request, "No hay cupos bloqueados en esta clase.")
+
+					elif action == "block_class":
+						blocked_reason = (request.POST.get("blocked_reason") or "").strip() or None
 						class_session.is_blocked = True
-						class_session.blocked_reason = blocked_reason or "Bloqueado por administración."
+						class_session.blocked_reason = blocked_reason or "Bloqueada por falta de agendamiento"
 						class_session.save(update_fields=["is_blocked", "blocked_reason", "updated_at"])
 						_log_admin_action(
 							request.user,
@@ -2652,8 +2796,9 @@ def admin_schedule_view(request):
 							class_session=class_session,
 							details=class_session.blocked_reason,
 						)
-						messages.success(request, "La clase fue bloqueada.")
-					else:
+						messages.success(request, "La clase fue bloqueada completamente.")
+
+					else:  # unblock_class
 						class_session.is_blocked = False
 						class_session.blocked_reason = None
 						class_session.save(update_fields=["is_blocked", "blocked_reason", "updated_at"])
@@ -2713,18 +2858,41 @@ def admin_schedule_view(request):
 				"name": r.user.get_full_name() or r.user.email,
 				"email": r.user.email,
 				"telefono": getattr(r.user, "telefono", "") or "",
+				"is_blocked_spot": False,
+				"nota": r.nota or "",
 			})
+		blocked_spots_count = 0
+		student_display_names = [reservation.user.get_full_name() or reservation.user.email for reservation in student_reservations]
 		for b in single_bookings:
+			is_blocked_spot = (
+				getattr(b, "tipo_clase", "") == "bloqueo"
+				or getattr(b, "tipo_clase", "") == SingleClassType.BLOQUEO
+				or "cupo bloqueado" in (b.nombre or "").lower()
+				or (b.email or "").startswith("bloqueo_")
+			)
+			if is_blocked_spot:
+				blocked_spots_count += 1
+				tipo_label = "Cupo Bloqueado"
+				student_display_names.append(f"🔒 {b.nombre}")
+			elif getattr(b, "tipo_clase", "prueba") == "prueba":
+				tipo_label = "Clase de Prueba ($5.000)"
+				student_display_names.append(f"{b.nombre} {b.apellido or ''} (Prueba)".strip())
+			else:
+				tipo_label = "Clase Suelta ($9.990)"
+				student_display_names.append(f"{b.nombre} {b.apellido or ''} (Clase Suelta)".strip())
+
 			attendees.append({
 				"id": b.id,
-				"type": "single",
+				"type": "blocked" if is_blocked_spot else "single",
 				"name": f"{b.nombre} {b.apellido or ''}".strip(),
-				"email": b.email,
+				"email": "" if is_blocked_spot else b.email,
 				"telefono": getattr(b, "telefono", "") or "",
 				"estado": b.estado,
 				"tipo_clase": getattr(b, "tipo_clase", "prueba"),
-				"tipo_label": "Clase de Prueba ($5.000)" if getattr(b, "tipo_clase", "prueba") == "prueba" else "Clase Suelta ($9.990)",
-				"comprobante_url": b.comprobante_url,
+				"tipo_label": tipo_label,
+				"comprobante_url": b.comprobante_url if not is_blocked_spot else None,
+				"is_blocked_spot": is_blocked_spot,
+				"nota": getattr(b, "notas", "") or "",
 			})
 
 		schedule_days[-1]["slots"].append(
@@ -2738,11 +2906,12 @@ def admin_schedule_view(request):
 				"attendance_count": len(present_records),
 				"attendance_rate": (len(present_records) / reservation_count) if reservation_count else 0,
 				"capacity_left": max(total_capacity - reservation_count, 0),
-				"student_names": [reservation.user.get_full_name() or reservation.user.email for reservation in student_reservations] + [f"{b.nombre} {b.apellido or ''} (Clase Suelta)".strip() for b in single_bookings],
+				"blocked_spots_count": blocked_spots_count,
+				"student_names": student_display_names,
 				"present_names": [record.user.get_full_name() or record.user.email for record in present_records],
 				"teacher_label": _get_teacher_display_for_session(session, teachers=teachers, monthly_shifts=monthly_shifts),
 				"is_blocked": session.is_blocked,
-				"blocked_reason": session.blocked_reason or "",
+				"blocked_reason": _get_display_blocked_reason(session),
 				"time_key": local_start.strftime("%H:%M"),
 				"attendees_json": json.dumps(attendees),
 			}
@@ -2849,13 +3018,20 @@ def admin_schedule_view(request):
 					"present": attendance_record.present if attendance_record is not None else False,
 				})
 			for booking in single_bookings:
+				is_blocked_spot = (
+					getattr(booking, "tipo_clase", "") == "bloqueo"
+					or getattr(booking, "tipo_clase", "") == SingleClassType.BLOQUEO
+					or "cupo bloqueado" in (booking.nombre or "").lower()
+					or (booking.email or "").startswith("bloqueo_")
+				)
 				attendees_list.append({
-					"type": "Clase suelta",
+					"type": "Cupo bloqueado" if is_blocked_spot else "Clase suelta",
 					"name": f"{booking.nombre or ''} {booking.apellido or ''}".strip() or booking.email,
-					"email": booking.email or "",
+					"email": "" if is_blocked_spot else (booking.email or ""),
 					"telefono": getattr(booking, "telefono", "") or "",
 					"note": getattr(booking, "notas", None) or "",
 					"present": getattr(booking, "asistio", False),
+					"is_blocked_spot": is_blocked_spot,
 				})
 			vista_days[-1]["slots"].append(
 				{
@@ -2874,6 +3050,8 @@ def admin_schedule_view(request):
 					"is_selected": selected_session_id == session.id,
 					"teacher_note_preview": (notes_by_session.get(session.id).note[:80] if notes_by_session.get(session.id) else ""),
 					"session_id": session.id,
+					"is_blocked": session.is_blocked,
+					"blocked_reason": _get_display_blocked_reason(session),
 					"attendees_list": attendees_list,
 					"attendees_list_json": json.dumps(attendees_list, ensure_ascii=False, default=str),
 				}
@@ -3164,15 +3342,29 @@ def admin_remove_attendee(request):
 				elif attendee_type == "single":
 					booking = SingleClassBooking.objects.select_for_update().get(pk=attendee_id, class_session=class_session)
 					name = f"{booking.nombre} {booking.apellido or ''}".strip()
-					booking.delete()
-					messages.success(request, f"Clase suelta de {name} fue removida de la clase.")
-
-					_log_admin_action(
-						request.user,
-						AdminActionType.CLASS_REMOVED,
-						class_session=class_session,
-						details=f"Removida clase suelta de {name}."
+					is_blocked_spot = (
+						getattr(booking, "tipo_clase", "") == "bloqueo"
+						or getattr(booking, "tipo_clase", "") == SingleClassType.BLOQUEO
+						or "cupo bloqueado" in (booking.nombre or "").lower()
+						or (booking.email or "").startswith("bloqueo_")
 					)
+					booking.delete()
+					if is_blocked_spot:
+						messages.success(request, "El cupo bloqueado fue liberado exitosamente.")
+						_log_admin_action(
+							request.user,
+							AdminActionType.CLASS_UNBLOCKED,
+							class_session=class_session,
+							details=f"Cupo bloqueado liberado por administración (#{attendee_id}).",
+						)
+					else:
+						messages.success(request, f"Clase suelta de {name} fue removida de la clase.")
+						_log_admin_action(
+							request.user,
+							AdminActionType.CLASS_REMOVED,
+							class_session=class_session,
+							details=f"Removida clase suelta de {name}."
+						)
 				else:
 					messages.error(request, "Tipo de asistente desconocido.")
 
@@ -3266,4 +3458,53 @@ def serve_media(request, path):
 		return HttpResponse(svg_content, content_type="image/svg+xml")
 
 	raise Http404(f"Media file {path} not found.")
+
+
+def email_preview_renewal(request):
+	from django.conf import settings
+	if not settings.DEBUG:
+		raise Http404()
+	context = {
+		"full_name": "Camila Pérez",
+		"plan_name": "Plan AM",
+		"period_label": "Exclusivo AM",
+		"payment_link": "https://flow.cl/btn/cimapilates-am",
+		"student_panel_url": f"{settings.SITE_URL}/dashboard/alumna/?open_plan=1#solicitud-plan",
+		"site_url": settings.SITE_URL,
+		"reply_to_email": settings.REPLY_TO_EMAIL,
+	}
+	return render(request, "emails/plan_renewal_reminder.html", context)
+
+
+def email_preview_confirmed(request):
+	from django.conf import settings
+	if not settings.DEBUG:
+		raise Http404()
+	context = {
+		"full_name": "Camila Pérez",
+		"plan_name": "Plan AM",
+		"period_label": "Exclusivo AM",
+		"schedule_url": f"{settings.SITE_URL}/dashboard/alumna/#agenda",
+		"site_url": settings.SITE_URL,
+		"reply_to_email": settings.REPLY_TO_EMAIL,
+	}
+	return render(request, "emails/plan_confirmed.html", context)
+
+
+def dev_switch_user(request):
+	from django.conf import settings
+	if not settings.DEBUG:
+		raise Http404()
+	from django.contrib.auth import login
+	role = request.GET.get("role", "profesor")
+	user = User.objects.filter(role=role).first()
+	if user:
+		user.backend = "accounts.backends.EmailBackend"
+		login(request, user)
+		if role in {"administrador", "recepcionista"}:
+			return redirect("core:admin_schedule")
+		return redirect("core:teacher_dashboard")
+	return redirect("core:home")
+
+
 
