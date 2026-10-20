@@ -9,6 +9,7 @@ from django.db import IntegrityError, models, transaction
 from django.contrib.auth.decorators import login_required
 from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 from django.core.cache import cache
+from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -317,6 +318,14 @@ def _get_plan_used_class_count(user, plan_request, now=None):
 			class_session__starts_at__lt=window_end,
 		).count()
 	)
+
+
+def _get_allowed_reservations_total(user, plan_request):
+	return _get_plan_total_class_limit(plan_request) + _get_plan_bonus_class_count(user, plan_request)
+
+
+def _get_user_plan_usage_count(user, plan_request, now=None):
+	return _get_plan_used_class_count(user, plan_request, now=now)
 
 
 
@@ -2640,23 +2649,26 @@ def admin_schedule_view(request):
 						)
 						active_plan_req = _get_active_plan_request(student)
 						if active_plan_req is not None:
-							allowed_total = _get_allowed_reservations_total(student, active_plan_req)
-							used_total = _get_user_plan_usage_count(student, active_plan_req)
-							if (allowed_total - used_total) == 1:
-								from .emails import send_plan_renewal_reminder_email
-								payment_link = (
-									active_plan_req.plan.link_pago_mensual if active_plan_req.periodo == PlanBillingPeriod.MONTHLY else
-									active_plan_req.plan.link_pago_trimestral if active_plan_req.periodo == PlanBillingPeriod.QUARTERLY else
-									active_plan_req.plan.link_pago_semestral if active_plan_req.periodo == PlanBillingPeriod.SEMESTER else
-									active_plan_req.plan.link_pago
-								)
-								send_plan_renewal_reminder_email(
-									email=student.email,
-									full_name=student.get_full_name() or student.email,
-									plan_name=active_plan_req.plan.nombre,
-									period_label=active_plan_req.get_periodo_display(),
-									payment_link=payment_link,
-								)
+							try:
+								allowed_total = _get_plan_total_class_limit(active_plan_req) + _get_plan_bonus_class_count(student, active_plan_req)
+								used_total = _get_plan_used_class_count(student, active_plan_req)
+								if (allowed_total - used_total) == 1:
+									from .emails import send_plan_renewal_reminder_email
+									payment_link = (
+										active_plan_req.plan.link_pago_mensual if active_plan_req.periodo == PlanBillingPeriod.MONTHLY else
+										active_plan_req.plan.link_pago_trimestral if active_plan_req.periodo == PlanBillingPeriod.QUARTERLY else
+										active_plan_req.plan.link_pago_semestral if active_plan_req.periodo == PlanBillingPeriod.SEMESTER else
+										active_plan_req.plan.link_pago
+									)
+									send_plan_renewal_reminder_email(
+										email=student.email,
+										full_name=student.get_full_name() or student.email,
+										plan_name=active_plan_req.plan.nombre,
+										period_label=active_plan_req.get_periodo_display(),
+										payment_link=payment_link,
+									)
+							except Exception:
+								pass
 						messages.success(request, "La usuaria quedó agendada en la clase.")
 					else:
 						if class_session.is_blocked:
@@ -2690,6 +2702,10 @@ def admin_schedule_view(request):
 						messages.success(request, f"Cupo apartado exitosamente para {email}.")
 			except ClassSession.DoesNotExist:
 				messages.error(request, "No encontramos la clase seleccionada.")
+			except IntegrityError:
+				messages.error(request, "No fue posible completar la reserva debido a un conflicto. Intenta nuevamente.")
+			except Exception as exc:
+				messages.error(request, f"Ocurrió un error al agendar la usuaria: {str(exc)}")
 			return redirect("core:admin_schedule")
 
 		if action in {"block_class", "unblock_class", "block_spots", "unblock_all_spots"}:
