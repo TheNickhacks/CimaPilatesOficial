@@ -397,9 +397,6 @@ def _get_teacher_display_for_session(class_session, teachers=None, monthly_shift
 		)
 		matching_teachers = [s.teacher for s in matching_shifts if getattr(s, "teacher", None)]
 
-	if not matching_teachers:
-		return "Profesora por confirmar"
-
 	if shift_kind in (TeacherShiftKind.AM, "am"):
 		weekday = local_start.weekday()
 		# Lunes (0), Jueves (3) y Viernes (4) -> Profesora Isidora Montero (no considerando al profesor Benjamín)
@@ -410,11 +407,31 @@ def _get_teacher_display_for_session(class_session, teachers=None, monthly_shift
 			if isidora_teacher:
 				return isidora_teacher.get_full_name() or isidora_teacher.email
 			return "Isidora Montero"
-		# Martes (1) y Miércoles (2) -> Benjamín
+		# Martes (1) y Miércoles (2) -> Profesora Francisca Beltrán
 		elif weekday in (1, 2):
-			benjamin_teacher = next((t for t in matching_teachers if "benjam" in (t.get_full_name() or t.email).lower()), None)
-			if benjamin_teacher:
-				return benjamin_teacher.get_full_name() or benjamin_teacher.email
+			francisca_teacher = next(
+				(
+					t for t in matching_teachers
+					if "francisc" in (t.get_full_name() or t.email).lower()
+					or "beltr" in (t.get_full_name() or t.email).lower()
+				),
+				None,
+			)
+			if not francisca_teacher and teachers:
+				francisca_teacher = next(
+					(
+						t for t in teachers
+						if "francisc" in (t.get_full_name() or t.email).lower()
+						or "beltr" in (t.get_full_name() or t.email).lower()
+					),
+					None,
+				)
+			if francisca_teacher:
+				return francisca_teacher.get_full_name() or francisca_teacher.email
+			return "Francisca Beltrán"
+
+	if not matching_teachers:
+		return "Profesora por confirmar"
 
 	return ", ".join((t.get_full_name() or t.email) for t in matching_teachers)
 
