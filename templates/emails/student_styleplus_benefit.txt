@@ -1,0 +1,19 @@
+Hola {{ full_name }},
+
+Nuevo beneficio exclusivo para nuestras alumnas: Style.plus x Cima.Pilates 💅
+
+En Cima.Pilates tenemos una nueva alianza con Style.plus. Por contar con tu plan vigente, tienes un 10% de descuento en cualquiera de los servicios de Style.plus.
+
+Tu código único personal: {{ coupon_code }}
+Correo asociado para validación: {{ student_email }}
+
+Cómo canjear tu descuento:
+1. Agenda tu hora con Style.plus directamente por Instagram o por WhatsApp con el salón.
+2. Envía una captura de pantalla de este correo enviado desde Cima.Pilates (donde se visualice tu correo {{ student_email }} y tu código {{ coupon_code }}).
+3. En Style.plus validarán tu correo y código para aplicar tu 10% de descuento.
+
+Instagram de Style.plus: {{ instagram_url }}
+
+* Este beneficio es personal e intransferible, válido por un único uso.
+Si tienes dudas, escríbenos a {{ reply_to_email }}.
+

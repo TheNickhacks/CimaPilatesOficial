@@ -23,4 +23,5 @@ def role_required(*allowed_roles):
 admin_required = role_required(UserRole.ADMIN)
 reception_required = role_required(UserRole.RECEPTION, UserRole.ADMIN)
 teacher_required = role_required(UserRole.TEACHER, UserRole.ADMIN, UserRole.RECEPTION)
-student_required = role_required(UserRole.STUDENT)
+student_required = role_required(UserRole.STUDENT, UserRole.ADMIN)
+beneficiary_required = role_required(UserRole.BENEFICIARY, UserRole.ADMIN)

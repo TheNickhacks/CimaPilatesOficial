@@ -1,20 +1,194 @@
 from pathlib import Path
 from uuid import uuid4
+import secrets
 
 from django import forms
 from django.core.files.storage import default_storage
+from django.db import models, transaction
+from django.utils import timezone
 
 from .models import (
+	BenefitCoupon,
+	BenefitCouponType,
+	BenefitCouponUsage,
 	ClassSession,
 	LandingLead,
 	PaymentMethod,
 	PlanBillingPeriod,
 	PlanCatalog,
 	PlanRequest,
+	PlanRequestStatus,
 	SingleClassBooking,
 	SingleClassBookingStatus,
+	StudentPartnerCoupon,
 )
 from utils.rut import normalize_rut
+
+
+COUPON_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+COUPON_POOL_SIZE = 30
+
+
+def generate_unique_coupon_code() -> str:
+	while True:
+		part1 = "".join(secrets.choice(COUPON_ALPHABET) for _ in range(4))
+		part2 = "".join(secrets.choice(COUPON_ALPHABET) for _ in range(4))
+		code = f"VN-{part1}-{part2}"
+		if not BenefitCoupon.objects.filter(code=code).exists():
+			return code
+
+
+def generate_unique_student_styleplus_code() -> str:
+	while True:
+		part1 = "".join(secrets.choice(COUPON_ALPHABET) for _ in range(4))
+		part2 = "".join(secrets.choice(COUPON_ALPHABET) for _ in range(4))
+		code = f"SP-{part1}-{part2}"
+		if not StudentPartnerCoupon.objects.filter(code=code).exists() and not BenefitCoupon.objects.filter(code=code).exists():
+			return code
+
+
+def ensure_coupon_pool(coupon_type: str, target_count: int = COUPON_POOL_SIZE, partner_name: str = "Style.plus x Cima.Pilates") -> None:
+	active_count = BenefitCoupon.objects.filter(coupon_type=coupon_type, is_active=True).count()
+	missing = max(target_count - active_count, 0)
+	for _ in range(missing):
+		BenefitCoupon.objects.create(
+			code=generate_unique_coupon_code(),
+			coupon_type=coupon_type,
+			partner_name=partner_name,
+			is_active=True,
+		)
+
+
+def has_redeemed_trial_class(email: str | None = None, rut: str | None = None) -> tuple[bool, str]:
+	"""
+	Cruza con la tabla de clases de prueba (solicitudes_clase_suelta) validando por correo y RUT
+	para verificar si la persona ya canjeó o tiene agendada su clase de prueba.
+	"""
+	active_statuses = (SingleClassBookingStatus.PENDING, SingleClassBookingStatus.CONFIRMED)
+	if email:
+		clean_email = email.strip().lower()
+		if SingleClassBooking.objects.filter(
+			email__iexact=clean_email,
+			tipo_clase="prueba",
+			estado__in=active_statuses,
+		).exists():
+			return True, "correo"
+	if rut:
+		clean_rut = normalize_rut(rut)
+		raw_rut = rut.strip()
+		if SingleClassBooking.objects.filter(
+			models.Q(rut__iexact=clean_rut) | models.Q(rut__iexact=raw_rut),
+			tipo_clase="prueba",
+			estado__in=active_statuses,
+		).exists():
+			return True, "rut"
+	return False, ""
+
+
+def has_used_coupon_of_type(
+	coupon_type: str,
+	email: str | None = None,
+	rut: str | None = None,
+	user=None,
+) -> bool:
+	"""
+	Verifica si una persona (por correo, RUT o usuario) ya utilizó un cupón del mismo tipo.
+	Una persona sí puede utilizar 1 cupón de Primera Clase Gratis y luego 1 cupón de 10% OFF en Plan,
+	pero solo 1 cupón de cada tipo por persona/correo/RUT.
+	"""
+	clean_email = email.strip().lower() if email else (user.email.strip().lower() if user and getattr(user, "email", None) else "")
+	raw_rut = rut.strip() if rut else (getattr(user, "rut", "") or "").strip()
+	clean_rut = normalize_rut(raw_rut) if raw_rut else ""
+
+	# 1. Revisar en la tabla registro_uso_cupones
+	usage_q = models.Q()
+	if clean_email:
+		usage_q |= models.Q(email__iexact=clean_email)
+	if clean_rut:
+		usage_q |= models.Q(rut__iexact=clean_rut) | models.Q(rut__iexact=raw_rut)
+	if user is not None and getattr(user, "id", None):
+		usage_q |= models.Q(user=user)
+	if usage_q and BenefitCouponUsage.objects.filter(tipo_cupon=coupon_type).filter(usage_q).exists():
+		return True
+
+	# 2. Revisar en la tabla cupones_beneficios (cupones desactivados/usados de ese mismo tipo)
+	coupon_q = models.Q()
+	if clean_email:
+		coupon_q |= models.Q(used_by_email__iexact=clean_email)
+	if clean_rut:
+		coupon_q |= models.Q(used_by_rut__iexact=clean_rut) | models.Q(used_by_rut__iexact=raw_rut)
+	if coupon_q and BenefitCoupon.objects.filter(coupon_type=coupon_type, is_active=False).filter(coupon_q).exists():
+		return True
+
+	# 3. Cruzar con solicitudes_planes o solicitudes_clase_suelta según el tipo de cupón
+	if coupon_type == BenefitCouponType.DISCOUNT_10:
+		plan_q = models.Q()
+		if user is not None and getattr(user, "id", None):
+			plan_q |= models.Q(user=user)
+		if clean_email:
+			plan_q |= models.Q(user__email__iexact=clean_email)
+		if clean_rut:
+			plan_q |= models.Q(user__rut__iexact=clean_rut) | models.Q(user__rut__iexact=raw_rut)
+		if plan_q and (
+			PlanRequest.objects.filter(codigo_cupon__isnull=False)
+			.exclude(codigo_cupon="")
+			.exclude(estado=PlanRequestStatus.REJECTED)
+			.filter(plan_q)
+			.exists()
+		):
+			return True
+	elif coupon_type == BenefitCouponType.FREE_TRIAL:
+		trial_q = models.Q()
+		if clean_email:
+			trial_q |= models.Q(email__iexact=clean_email)
+		if clean_rut:
+			trial_q |= models.Q(rut__iexact=clean_rut) | models.Q(rut__iexact=raw_rut)
+		if trial_q and (
+			SingleClassBooking.objects.filter(codigo_cupon__isnull=False)
+			.exclude(codigo_cupon="")
+			.exclude(estado__in=(SingleClassBookingStatus.REJECTED, SingleClassBookingStatus.CANCELLED))
+			.filter(trial_q)
+			.exists()
+		):
+			return True
+
+	return False
+
+
+def consume_coupon_and_replenish(
+	coupon: BenefitCoupon,
+	used_by_email: str,
+	used_by_rut: str | None = None,
+	nombre: str | None = None,
+	user=None,
+	single_class_booking=None,
+	plan_request=None,
+) -> BenefitCoupon:
+	clean_email = (used_by_email or "").strip().lower()
+	clean_rut = normalize_rut(used_by_rut) if used_by_rut else None
+	now = timezone.now()
+
+	coupon.is_active = False
+	coupon.used_by_email = clean_email
+	coupon.used_by_rut = clean_rut
+	coupon.used_at = now
+	coupon.save(update_fields=["is_active", "used_by_email", "used_by_rut", "used_at"])
+
+	# Registrar en la base de datos el tipo de cupón utilizado y los datos de la persona
+	BenefitCouponUsage.objects.create(
+		coupon=coupon,
+		codigo_cupon=coupon.code,
+		tipo_cupon=coupon.coupon_type,
+		email=clean_email,
+		rut=clean_rut,
+		nombre=(nombre or "").strip() or None,
+		user=user,
+		single_class_booking=single_class_booking,
+		plan_request=plan_request,
+	)
+
+	ensure_coupon_pool(coupon.coupon_type, target_count=COUPON_POOL_SIZE, partner_name=coupon.partner_name or "Style.plus x Cima.Pilates")
+	return coupon
 
 
 class LandingLeadForm(forms.Form):
@@ -70,6 +244,12 @@ class PlanRequestForm(forms.Form):
 		choices=ONLINE_PAYMENT_METHOD_CHOICES,
 		initial=PaymentMethod.TRANSFER,
 	)
+	codigo_cupon = forms.CharField(
+		label="Código de cupón de descuento (opcional)",
+		max_length=32,
+		required=False,
+		widget=forms.TextInput(attrs={"placeholder": "Ej: VN-XXXX-XXXX"}),
+	)
 	notas = forms.CharField(
 		label="Notas adicionales",
 		required=False,
@@ -90,6 +270,7 @@ class PlanRequestForm(forms.Form):
 		self.fields["periodo"].widget.attrs.update({"class": field_classes})
 		self.fields["metodo_pago"].choices = ONLINE_PAYMENT_METHOD_CHOICES
 		self.fields["metodo_pago"].widget.attrs.update({"class": field_classes})
+		self.fields["codigo_cupon"].widget.attrs.update({"class": field_classes, "autocomplete": "off"})
 		self.fields["notas"].widget.attrs.update({"class": field_classes})
 		self.fields["comprobante"].widget.attrs.update(
 			{
@@ -98,6 +279,7 @@ class PlanRequestForm(forms.Form):
 			}
 		)
 		self.plan = None
+		self.coupon_obj = None
 
 	def clean_plan_slug(self):
 		slug = self.cleaned_data["plan_slug"].strip()
@@ -107,12 +289,49 @@ class PlanRequestForm(forms.Form):
 		self.plan = plan
 		return slug
 
+	def clean_codigo_cupon(self):
+		code = (self.cleaned_data.get("codigo_cupon") or "").strip().upper()
+		if not code:
+			return ""
+		coupon = BenefitCoupon.objects.filter(
+			code__iexact=code,
+			coupon_type=BenefitCouponType.DISCOUNT_10,
+			is_active=True,
+		).first()
+		if coupon is None:
+			raise forms.ValidationError("El código de cupón ingresado no es válido, ya fue utilizado o no corresponde a un descuento de plan.")
+		self.coupon_obj = coupon
+		return coupon.code
+
 	def clean_comprobante(self):
 		return self.cleaned_data.get("comprobante")
 
 	def clean(self):
 		cleaned_data = super().clean()
+		codigo_cupon = (cleaned_data.get("codigo_cupon") or "").strip()
+		if (codigo_cupon or self.coupon_obj) and cleaned_data.get("metodo_pago") == PaymentMethod.LINK:
+			msg_pago = "Al utilizar un código promocional de descuento, el pago se realiza exclusivamente por transferencia bancaria (pago por SumUp inhabilitado)."
+			self.add_error("metodo_pago", msg_pago)
+			self.add_error(None, msg_pago)
+		elif codigo_cupon or self.coupon_obj:
+			cleaned_data["metodo_pago"] = PaymentMethod.TRANSFER
+
 		if self.user:
+			if self.coupon_obj:
+				if has_used_coupon_of_type(
+					BenefitCouponType.DISCOUNT_10,
+					email=getattr(self.user, "email", None),
+					rut=getattr(self.user, "rut", None),
+					user=self.user,
+				):
+					msg = (
+						"Ya has utilizado un cupón de 10% de descuento anteriormente. "
+						"Solo se permite 1 cupón de descuento de plan por persona/correo/RUT."
+					)
+					self.add_error("codigo_cupon", msg)
+					self.add_error(None, msg)
+					self.coupon_obj = None
+
 			from django.utils import timezone
 			from datetime import timedelta
 			five_minutes_ago = timezone.now() - timedelta(minutes=5)
@@ -132,15 +351,35 @@ class PlanRequestForm(forms.Form):
 			extension = Path(comprobante.name).suffix.lower()
 			filename = f"comprobantes/{target_user.id}/{uuid4().hex}{extension}"
 			comprobante_path = default_storage.save(filename, comprobante)
-		return PlanRequest.objects.create(
+
+		codigo_cupon = self.cleaned_data.get("codigo_cupon") or None
+		descuento_porcentaje = 10 if self.coupon_obj else 0
+		notas = (self.cleaned_data.get("notas") or "").strip()
+		if self.coupon_obj:
+			cupon_nota = f"[💅 Beneficio Style.plus x Cima.Pilates 10% OFF aplicado: {self.coupon_obj.code}]"
+			notas = f"{cupon_nota} {notas}".strip()
+
+		plan_request = PlanRequest.objects.create(
 			user=target_user,
 			plan=self.plan,
 			periodo=self.cleaned_data["periodo"],
 			metodo_pago=self.cleaned_data["metodo_pago"],
 			detalle_transferencia=None,
-			notas=(self.cleaned_data.get("notas") or "").strip() or None,
+			notas=notas or None,
 			comprobante_path=comprobante_path,
+			codigo_cupon=codigo_cupon,
+			descuento_porcentaje=descuento_porcentaje,
 		)
+		if self.coupon_obj:
+			consume_coupon_and_replenish(
+				self.coupon_obj,
+				used_by_email=target_user.email,
+				used_by_rut=getattr(target_user, "rut", None),
+				nombre=target_user.get_full_name() or target_user.email,
+				user=target_user,
+				plan_request=plan_request,
+			)
+		return plan_request
 
 
 class ClassReservationForm(forms.Form):
@@ -200,15 +439,23 @@ class SingleClassPublicBookingForm(forms.Form):
 		choices=[
 			("transferencia", "Transferencia bancaria"),
 			("link_pago", "Link de pago (SumUp)"),
+			("cupon", "Cupón de Beneficio (Primera Clase Gratis)"),
 		],
 		initial="transferencia",
+		required=False,
+	)
+	codigo_cupon = forms.CharField(
+		label="Código de cupón (Primera Clase Gratis)",
+		max_length=32,
+		required=False,
+		widget=forms.TextInput(attrs={"placeholder": "Ej: VN-XXXX-XXXX"}),
 	)
 	notas = forms.CharField(
 		label="Notas adicionales",
 		required=False,
 		widget=forms.Textarea(attrs={"rows": 3}),
 	)
-	comprobante = forms.FileField(label="Subir comprobante de pago", required=True)
+	comprobante = forms.FileField(label="Subir comprobante de pago", required=False)
 
 	def __init__(self, *args, **kwargs):
 		super().__init__(*args, **kwargs)
@@ -216,17 +463,18 @@ class SingleClassPublicBookingForm(forms.Form):
 			"mt-2 block w-full rounded-2xl border border-olive/15 bg-ivory px-4 py-3 "
 			"text-sm text-charcoal outline-none transition focus:border-olive focus:ring-2 focus:ring-olive/10"
 		)
-		for field_name in ("nombre", "apellido", "rut", "email", "telefono", "metodo_pago", "notas", "edad", "operaciones_lesiones", "condiciones_medicas"):
+		for field_name in ("nombre", "apellido", "rut", "email", "telefono", "metodo_pago", "codigo_cupon", "notas", "edad", "operaciones_lesiones", "condiciones_medicas"):
 			self.fields[field_name].widget.attrs.update({"class": field_classes})
 		self.fields["metodo_pago"].widget.attrs.update({"x-model": "metodo"})
+		self.fields["codigo_cupon"].widget.attrs.update({"x-model": "cuponInput", "autocomplete": "off"})
 		self.fields["comprobante"].widget.attrs.update(
 			{
 				"class": "mt-2 block w-full rounded-2xl border border-dashed border-olive/20 bg-ivory px-4 py-3 text-sm text-charcoal",
 				"accept": ".pdf,.png,.jpg,.jpeg,.webp",
-				"required": "required",
 			}
 		)
 		self.session = None
+		self.coupon_obj = None
 
 	def clean_session_id(self):
 		session_id = self.cleaned_data["session_id"]
@@ -247,6 +495,20 @@ class SingleClassPublicBookingForm(forms.Form):
 	def clean_email(self):
 		return self.cleaned_data["email"].strip().lower()
 
+	def clean_codigo_cupon(self):
+		code = (self.cleaned_data.get("codigo_cupon") or "").strip().upper()
+		if not code:
+			return ""
+		coupon = BenefitCoupon.objects.filter(
+			code__iexact=code,
+			coupon_type=BenefitCouponType.FREE_TRIAL,
+			is_active=True,
+		).first()
+		if coupon is None:
+			raise forms.ValidationError("El código de cupón ingresado no es válido, ya fue utilizado o no corresponde a una primera clase gratis.")
+		self.coupon_obj = coupon
+		return coupon.code
+
 	def clean(self):
 		cleaned_data = super().clean()
 		if self.session is None:
@@ -255,6 +517,24 @@ class SingleClassPublicBookingForm(forms.Form):
 		rut = cleaned_data.get("rut")
 		tipo_clase = cleaned_data.get("tipo_clase") or "prueba"
 		is_trial = (tipo_clase == "prueba")
+		codigo_cupon = (cleaned_data.get("codigo_cupon") or "").strip()
+		metodo_pago = (cleaned_data.get("metodo_pago") or "").strip()
+
+		if codigo_cupon and not is_trial:
+			self.add_error("codigo_cupon", "El cupón de Primera Clase Gratis solo es válido para agendar una Clase de Prueba.")
+
+		if metodo_pago == PaymentMethod.COUPON and not codigo_cupon and not self.errors.get("codigo_cupon"):
+			msg = "Es obligatorio ingresar el código de cupón para canjear tu Primera Clase Gratis."
+			self.add_error("codigo_cupon", msg)
+			self.add_error(None, msg)
+
+		if self.coupon_obj and is_trial:
+			cleaned_data["metodo_pago"] = PaymentMethod.COUPON
+		elif metodo_pago != PaymentMethod.COUPON:
+			if not cleaned_data.get("metodo_pago"):
+				cleaned_data["metodo_pago"] = PaymentMethod.TRANSFER
+			if not self.files.get("comprobante") and not cleaned_data.get("comprobante"):
+				self.add_error("comprobante", "Debes adjuntar el comprobante de pago (o ingresar un cupón válido de primera clase gratis).")
 
 		if is_trial:
 			from datetime import time, timezone as dt_timezone
@@ -271,6 +551,23 @@ class SingleClassPublicBookingForm(forms.Form):
 				self.add_error("session_id", msg)
 				self.add_error(None, msg)
 
+		if email or rut:
+			already_trial, matched_field = has_redeemed_trial_class(email=email, rut=rut)
+			already_used_free_coupon = has_used_coupon_of_type(BenefitCouponType.FREE_TRIAL, email=email, rut=rut)
+
+			if (self.coupon_obj or metodo_pago == PaymentMethod.COUPON) and (already_trial or already_used_free_coupon):
+				msg_cupon = (
+					"No puedes utilizar el cupón de Primera Clase Gratis porque ya registras una clase de prueba "
+					"canjeada o agendada con este correo electrónico o RUT (máximo 1 por persona)."
+				)
+				self.add_error("codigo_cupon", msg_cupon)
+				if matched_field == "correo":
+					self.add_error("email", msg_cupon)
+				elif matched_field == "rut":
+					self.add_error("rut", msg_cupon)
+				self.add_error(None, msg_cupon)
+				self.coupon_obj = None
+
 		if email:
 			if is_trial:
 				if SingleClassBooking.objects.filter(
@@ -278,7 +575,8 @@ class SingleClassPublicBookingForm(forms.Form):
 					tipo_clase="prueba",
 					estado__in=(SingleClassBookingStatus.PENDING, SingleClassBookingStatus.CONFIRMED),
 				).exists():
-					self.add_error("email", "La clase de prueba ($5.000) está limitada a 1 por correo electrónico.")
+					if not self.errors.get("email"):
+						self.add_error("email", "La clase de prueba está limitada a 1 por correo electrónico (ya registras una clase de prueba previa).")
 			else:
 				if SingleClassBooking.objects.filter(
 					class_session=self.session,
@@ -294,7 +592,8 @@ class SingleClassPublicBookingForm(forms.Form):
 					tipo_clase="prueba",
 					estado__in=(SingleClassBookingStatus.PENDING, SingleClassBookingStatus.CONFIRMED),
 				).exists():
-					self.add_error("rut", "La clase de prueba ($5.000) está limitada a 1 por RUT.")
+					if not self.errors.get("rut"):
+						self.add_error("rut", "La clase de prueba está limitada a 1 por RUT (ya registras una clase de prueba previa).")
 			else:
 				if SingleClassBooking.objects.filter(
 					class_session=self.session,
@@ -311,7 +610,19 @@ class SingleClassPublicBookingForm(forms.Form):
 			extension = Path(comprobante.name).suffix.lower()
 			filename = f"comprobantes/clase-suelta/{uuid4().hex}{extension}"
 			comprobante_path = default_storage.save(filename, comprobante)
-		return SingleClassBooking.objects.create(
+
+		codigo_cupon = self.cleaned_data.get("codigo_cupon") or None
+		notas = (self.cleaned_data.get("notas") or "").strip()
+		estado = SingleClassBookingStatus.PENDING
+		metodo_pago = self.cleaned_data.get("metodo_pago") or PaymentMethod.TRANSFER
+
+		if self.coupon_obj:
+			metodo_pago = PaymentMethod.COUPON
+			estado = SingleClassBookingStatus.CONFIRMED
+			cupon_nota = f"[💅 Beneficio Style.plus x Cima.Pilates Primera Clase Gratis canjeado: {self.coupon_obj.code}]"
+			notas = f"{cupon_nota} {notas}".strip()
+
+		booking = SingleClassBooking.objects.create(
 			class_session=self.session,
 			nombre=self.cleaned_data["nombre"].strip(),
 			apellido=(self.cleaned_data.get("apellido") or "").strip() or None,
@@ -321,8 +632,25 @@ class SingleClassPublicBookingForm(forms.Form):
 			edad=self.cleaned_data["edad"],
 			operaciones_lesiones=(self.cleaned_data.get("operaciones_lesiones") or "").strip() or None,
 			condiciones_medicas=(self.cleaned_data.get("condiciones_medicas") or "").strip() or None,
-			metodo_pago=self.cleaned_data["metodo_pago"],
-			notas=(self.cleaned_data.get("notas") or "").strip() or None,
+			metodo_pago=metodo_pago,
+			notas=notas or None,
 			comprobante_path=comprobante_path,
+			codigo_cupon=codigo_cupon,
 			tipo_clase=self.cleaned_data.get("tipo_clase") or "prueba",
+			estado=estado,
 		)
+		if self.coupon_obj:
+			from accounts.models import User
+			matched_user = User.objects.filter(
+				models.Q(email__iexact=booking.email) | models.Q(rut__iexact=booking.rut)
+			).first()
+			full_name = f"{booking.nombre} {booking.apellido or ''}".strip()
+			consume_coupon_and_replenish(
+				self.coupon_obj,
+				used_by_email=booking.email,
+				used_by_rut=booking.rut,
+				nombre=full_name,
+				user=matched_user,
+				single_class_booking=booking,
+			)
+		return booking

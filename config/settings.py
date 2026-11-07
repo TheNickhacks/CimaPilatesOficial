@@ -169,6 +169,16 @@ BOOKING_NOTIFICATION_EMAILS = [
 ]
 SITE_URL = os.getenv("SITE_URL", "http://127.0.0.1:8000")
 
+BENEFITS_EMAIL_HOST = os.getenv("BENEFITS_EMAIL_HOST", EMAIL_HOST or "smtp.hostinger.com")
+BENEFITS_EMAIL_PORT = int(os.getenv("BENEFITS_EMAIL_PORT", str(EMAIL_PORT or 587)))
+BENEFITS_EMAIL_HOST_USER = os.getenv("BENEFITS_EMAIL_HOST_USER", "beneficios@cimapilates.cl")
+BENEFITS_EMAIL_HOST_PASSWORD = os.getenv("BENEFITS_EMAIL_HOST_PASSWORD", "")
+BENEFITS_EMAIL_USE_TLS = os.getenv("BENEFITS_EMAIL_USE_TLS", "True").lower() == "true"
+BENEFITS_EMAIL_USE_SSL = os.getenv("BENEFITS_EMAIL_USE_SSL", "False").lower() == "true"
+BENEFITS_DEFAULT_FROM_EMAIL = os.getenv("BENEFITS_DEFAULT_FROM_EMAIL", "Beneficios Cima Pilates <beneficios@cimapilates.cl>")
+BENEFITS_REPLY_TO_EMAIL = os.getenv("BENEFITS_REPLY_TO_EMAIL", "beneficios@cimapilates.cl")
+STYLEPLUS_INSTAGRAM_URL = os.getenv("STYLEPLUS_INSTAGRAM_URL", "https://www.instagram.com/style.plus._/")
+
 LOGIN_REDIRECT_URL = 'core:dashboard_redirect'
 LOGOUT_REDIRECT_URL = 'core:home'
 AUTH_USER_MODEL = 'accounts.User'

@@ -14,6 +14,7 @@ class UserRole(models.TextChoices):
 	RECEPTION = "recepcionista", _("Recepcionista")
 	TEACHER = "profesor", _("Profesor")
 	STUDENT = "alumna", _("Alumna")
+	BENEFICIARY = "beneficiada", _("Beneficiada")
 
 
 class UserManager(BaseUserManager):

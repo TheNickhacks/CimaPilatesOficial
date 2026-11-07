@@ -87,6 +87,7 @@ class PaymentMethod(models.TextChoices):
 	IN_STUDIO = "presencial", "Pago en estudio"
 	TRANSFER = "transferencia", "Transferencia"
 	LINK = "link_pago", "Link de pago"
+	COUPON = "cupon", "Cupón beneficio"
 
 
 class PlanRequest(models.Model):
@@ -108,6 +109,8 @@ class PlanRequest(models.Model):
 	detalle_transferencia = models.TextField(null=True, blank=True)
 	notas = models.TextField(null=True, blank=True)
 	comprobante_path = models.CharField(max_length=255, null=True, blank=True)
+	codigo_cupon = models.CharField(max_length=32, null=True, blank=True)
+	descuento_porcentaje = models.PositiveIntegerField(default=0)
 	estado = models.CharField(max_length=20, choices=PlanRequestStatus.choices, default=PlanRequestStatus.PENDING)
 	created_at = models.DateTimeField(auto_now_add=True)
 	updated_at = models.DateTimeField(auto_now=True)
@@ -135,6 +138,25 @@ class PlanRequest(models.Model):
 		from django.conf import settings
 		media_url = settings.MEDIA_URL.rstrip('/')
 		return f"{media_url}/{path}"
+
+	@property
+	def precio_base(self) -> int:
+		if self.periodo == PlanBillingPeriod.MONTHLY:
+			return int(self.plan.precio_mensual or 0)
+		if self.periodo == PlanBillingPeriod.QUARTERLY:
+			return int(self.plan.precio_trimestral or 0)
+		return int(self.plan.precio_semestral or 0)
+
+	@property
+	def monto_descuento(self) -> int:
+		pct = int(self.descuento_porcentaje or 0)
+		if pct <= 0:
+			return 0
+		return int(round(self.precio_base * (pct / 100.0)))
+
+	@property
+	def precio_final(self) -> int:
+		return max(self.precio_base - self.monto_descuento, 0)
 
 	def __str__(self) -> str:
 		return f"{self.user_id} - {self.plan.nombre} ({self.get_estado_display()})"
@@ -221,6 +243,7 @@ class SingleClassBooking(models.Model):
 	metodo_pago = models.CharField(max_length=20, choices=PaymentMethod.choices, default=PaymentMethod.IN_STUDIO)
 	notas = models.TextField(null=True, blank=True)
 	comprobante_path = models.CharField(max_length=255, null=True, blank=True)
+	codigo_cupon = models.CharField(max_length=32, null=True, blank=True)
 	tipo_clase = models.CharField(
 		max_length=30,
 		choices=SingleClassType.choices,
@@ -516,4 +539,134 @@ class SystemSetting(models.Model):
 			obj.save()
 		except Exception:
 			pass
+
+
+class BenefitCouponType(models.TextChoices):
+	FREE_TRIAL = "primera_clase_gratis", "Primera Clase Gratis"
+	DISCOUNT_10 = "descuento_10_plan", "10% de Descuento en Plan"
+
+
+class BenefitCoupon(models.Model):
+	id = models.BigAutoField(primary_key=True)
+	code = models.CharField(max_length=32, unique=True)
+	coupon_type = models.CharField(max_length=30, choices=BenefitCouponType.choices)
+	partner_name = models.CharField(max_length=100, default="Style.plus x Cima.Pilates")
+	is_active = models.BooleanField(default=True)
+	sent_to_email = models.EmailField(max_length=100, null=True, blank=True)
+	sent_to_name = models.CharField(max_length=100, null=True, blank=True)
+	sent_at = models.DateTimeField(null=True, blank=True)
+	sent_by = models.ForeignKey(
+		"accounts.User",
+		on_delete=models.SET_NULL,
+		db_column="sent_by_id",
+		related_name="sent_benefit_coupons",
+		null=True,
+		blank=True,
+	)
+	used_by_email = models.EmailField(max_length=100, null=True, blank=True)
+	used_by_rut = models.CharField(max_length=15, null=True, blank=True)
+	used_at = models.DateTimeField(null=True, blank=True)
+	created_at = models.DateTimeField(auto_now_add=True)
+
+	class Meta:
+		managed = False
+		db_table = "cupones_beneficios"
+		ordering = ("-created_at",)
+
+	def __str__(self) -> str:
+		return f"{self.code} ({self.get_coupon_type_display()})"
+
+
+class BenefitCouponUsage(models.Model):
+	id = models.BigAutoField(primary_key=True)
+	coupon = models.ForeignKey(
+		BenefitCoupon,
+		on_delete=models.CASCADE,
+		db_column="coupon_id",
+		related_name="usages",
+	)
+	codigo_cupon = models.CharField(max_length=32)
+	tipo_cupon = models.CharField(max_length=30, choices=BenefitCouponType.choices)
+	email = models.EmailField(max_length=100)
+	rut = models.CharField(max_length=15, null=True, blank=True)
+	nombre = models.CharField(max_length=150, null=True, blank=True)
+	user = models.ForeignKey(
+		"accounts.User",
+		on_delete=models.SET_NULL,
+		db_column="user_id",
+		related_name="benefit_coupon_usages",
+		null=True,
+		blank=True,
+	)
+	single_class_booking = models.ForeignKey(
+		SingleClassBooking,
+		on_delete=models.SET_NULL,
+		db_column="single_class_booking_id",
+		related_name="benefit_coupon_usages",
+		null=True,
+		blank=True,
+	)
+	plan_request = models.ForeignKey(
+		PlanRequest,
+		on_delete=models.SET_NULL,
+		db_column="plan_request_id",
+		related_name="benefit_coupon_usages",
+		null=True,
+		blank=True,
+	)
+	used_at = models.DateTimeField(auto_now_add=True)
+
+	class Meta:
+		managed = False
+		db_table = "registro_uso_cupones"
+		ordering = ("-used_at",)
+
+	def __str__(self) -> str:
+		return f"{self.codigo_cupon} ({self.get_tipo_cupon_display()}) - {self.email}"
+
+
+class StudentPartnerCoupon(models.Model):
+	id = models.BigAutoField(primary_key=True)
+	user = models.OneToOneField(
+		"accounts.User",
+		on_delete=models.CASCADE,
+		db_column="user_id",
+		related_name="styleplus_coupon",
+	)
+	plan_request = models.ForeignKey(
+		PlanRequest,
+		on_delete=models.SET_NULL,
+		db_column="plan_request_id",
+		related_name="styleplus_coupons",
+		null=True,
+		blank=True,
+	)
+	email = models.EmailField(max_length=100)
+	rut = models.CharField(max_length=15, null=True, blank=True)
+	nombre_alumna = models.CharField(max_length=150, null=True, blank=True)
+	code = models.CharField(max_length=32, unique=True)
+	descuento_porcentaje = models.PositiveIntegerField(default=10)
+	is_active = models.BooleanField(default=True)
+	email_sent = models.BooleanField(default=False)
+	sent_at = models.DateTimeField(null=True, blank=True)
+	used_at = models.DateTimeField(null=True, blank=True)
+	validated_by = models.ForeignKey(
+		"accounts.User",
+		on_delete=models.SET_NULL,
+		db_column="validated_by_id",
+		related_name="validated_styleplus_coupons",
+		null=True,
+		blank=True,
+	)
+	created_at = models.DateTimeField(auto_now_add=True)
+
+	class Meta:
+		managed = False
+		db_table = "cupones_alumnas_styleplus"
+		ordering = ("-created_at",)
+
+	def __str__(self) -> str:
+		return f"{self.code} - {self.email} ({'Activo' if self.is_active else 'Usado'})"
+
+
 

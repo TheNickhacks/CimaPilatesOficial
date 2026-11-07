@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.core.mail import EmailMultiAlternatives
+from django.core.mail import EmailMultiAlternatives, get_connection
 from django.template.loader import render_to_string
 
 
@@ -19,6 +19,39 @@ def _send_email(subject, to_email, text_template, html_template, context, fail_s
     )
     message.attach_alternative(html_body, "text/html")
     message.send(fail_silently=fail_silently)
+
+
+def _send_benefit_email(subject, to_email, text_template, html_template, context, fail_silently=True) -> bool:
+    if not to_email:
+        return False
+
+    text_body = render_to_string(text_template, context)
+    html_body = render_to_string(html_template, context)
+    from_email = getattr(settings, "BENEFITS_DEFAULT_FROM_EMAIL", "Beneficios Cima Pilates <beneficios@cimapilates.cl>")
+    reply_to = getattr(settings, "BENEFITS_REPLY_TO_EMAIL", "beneficios@cimapilates.cl")
+
+    connection = get_connection(
+        backend=settings.EMAIL_BACKEND,
+        host=getattr(settings, "BENEFITS_EMAIL_HOST", settings.EMAIL_HOST),
+        port=getattr(settings, "BENEFITS_EMAIL_PORT", settings.EMAIL_PORT),
+        username=getattr(settings, "BENEFITS_EMAIL_HOST_USER", "beneficios@cimapilates.cl"),
+        password=getattr(settings, "BENEFITS_EMAIL_HOST_PASSWORD", ""),
+        use_tls=getattr(settings, "BENEFITS_EMAIL_USE_TLS", True),
+        use_ssl=getattr(settings, "BENEFITS_EMAIL_USE_SSL", False),
+        fail_silently=fail_silently,
+    )
+
+    message = EmailMultiAlternatives(
+        subject=subject,
+        body=text_body,
+        from_email=from_email,
+        to=[to_email],
+        reply_to=[reply_to] if reply_to else None,
+        connection=connection,
+    )
+    message.attach_alternative(html_body, "text/html")
+    sent_count = message.send(fail_silently=fail_silently)
+    return bool(sent_count)
 
 
 def send_plan_request_received_email(email, full_name, plan_name, period_label, request_kind, fail_silently=True):
@@ -143,4 +176,59 @@ def send_plan_confirmed_email(email, full_name, plan_name, period_label, fail_si
         context,
         fail_silently=fail_silently,
     )
+
+
+def send_benefit_coupon_email(email, full_name, coupon_code, coupon_type, partner_name="Style.plus x Cima.Pilates", fail_silently=True):
+    is_free_trial = (coupon_type == "primera_clase_gratis")
+    benefit_title = "Primera Clase de Prueba GRATIS" if is_free_trial else "10% de Descuento en cualquier Plan"
+    action_url = (
+        f"{settings.SITE_URL}/agenda/clase-suelta/?tipo=prueba"
+        if is_free_trial
+        else f"{settings.SITE_URL}/#planes"
+    )
+    reply_to = getattr(settings, "BENEFITS_REPLY_TO_EMAIL", "beneficios@cimapilates.cl")
+    context = {
+        "full_name": full_name or email,
+        "coupon_code": coupon_code,
+        "coupon_type": coupon_type,
+        "is_free_trial": is_free_trial,
+        "benefit_title": benefit_title,
+        "partner_name": "Style.plus x Cima.Pilates",
+        "studio_partner": "Style.plus",
+        "action_url": action_url,
+        "site_url": settings.SITE_URL,
+        "reply_to_email": reply_to,
+    }
+    return _send_benefit_email(
+        f"Beneficio Style.plus x Cima.Pilates 💅: {benefit_title}",
+        email,
+        "emails/benefit_coupon.txt",
+        "emails/benefit_coupon.html",
+        context,
+        fail_silently=fail_silently,
+    )
+
+
+def send_student_styleplus_benefit_email(email, full_name, coupon_code, fail_silently=True) -> bool:
+    reply_to = getattr(settings, "BENEFITS_REPLY_TO_EMAIL", "beneficios@cimapilates.cl")
+    instagram_url = getattr(settings, "STYLEPLUS_INSTAGRAM_URL", "https://www.instagram.com/style.plus._/")
+    context = {
+        "full_name": full_name or email,
+        "student_email": email,
+        "coupon_code": coupon_code,
+        "partner_name": "Style.plus x Cima.Pilates",
+        "studio_partner": "Style.plus",
+        "instagram_url": instagram_url,
+        "site_url": settings.SITE_URL,
+        "reply_to_email": reply_to,
+    }
+    return _send_benefit_email(
+        "Beneficio Exclusivo Alumnas: Style.plus x Cima.Pilates 💅 (10% OFF)",
+        email,
+        "emails/student_styleplus_benefit.txt",
+        "emails/student_styleplus_benefit.html",
+        context,
+        fail_silently=fail_silently,
+    )
+
 

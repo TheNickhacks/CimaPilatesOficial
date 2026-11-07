@@ -11,6 +11,7 @@ urlpatterns = [
     path("dashboard/", views.dashboard_redirect, name="dashboard_redirect"),
     path("dashboard/alumna/", views.student_dashboard, name="student_dashboard"),
     path("dashboard/alumna/agenda/", views.student_schedule, name="student_schedule"),
+    path("dashboard/beneficios/", views.beneficiary_dashboard, name="beneficiary_dashboard"),
     path("dashboard/profesor/", views.teacher_dashboard, name="teacher_dashboard"),
     path("dashboard/recepcion/", views.reception_dashboard, name="reception_dashboard"),
     path("dashboard/admin/", views.admin_dashboard, name="admin_dashboard"),
@@ -21,5 +22,7 @@ urlpatterns = [
     path("dashboard/reporte-horas-excel/", views.export_teacher_hours_excel, name="export_teacher_hours_excel"),
     path("email-preview/renovacion/", views.email_preview_renewal, name="email_preview_renewal"),
     path("email-preview/confirmado/", views.email_preview_confirmed, name="email_preview_confirmed"),
+    path("email-preview/beneficio/", views.email_preview_benefit_coupon, name="email_preview_benefit_coupon"),
+    path("email-preview/beneficio-alumna/", views.email_preview_student_styleplus, name="email_preview_student_styleplus"),
     path("dev-switch/", views.dev_switch_user, name="dev_switch_user"),
 ]

@@ -15,11 +15,31 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import User, UserRole
-from accounts.permissions import admin_required, student_required, teacher_required, reception_required
+from accounts.permissions import admin_required, student_required, teacher_required, reception_required, beneficiary_required
 from . import holidays_cl
-from .emails import send_plan_request_received_email, send_single_class_request_received_email
-from .forms import ClassReservationForm, LandingLeadForm, PlanRequestForm, SingleClassPublicBookingForm
+from .emails import (
+	send_benefit_coupon_email,
+	send_plan_request_received_email,
+	send_single_class_confirmed_email,
+	send_single_class_request_received_email,
+	send_student_styleplus_benefit_email,
+)
+from .forms import (
+	COUPON_POOL_SIZE,
+	ClassReservationForm,
+	LandingLeadForm,
+	PlanRequestForm,
+	SingleClassPublicBookingForm,
+	consume_coupon_and_replenish,
+	ensure_coupon_pool,
+	generate_unique_student_styleplus_code,
+	has_redeemed_trial_class,
+	has_used_coupon_of_type,
+)
 from .models import (
+	BenefitCoupon,
+	BenefitCouponType,
+	BenefitCouponUsage,
 	ClassCreditAdjustment,
 	ClassAttendance,
 	ClassReservation,
@@ -34,6 +54,7 @@ from .models import (
 	SingleClassBooking,
 	SingleClassBookingStatus,
 	SingleClassType,
+	StudentPartnerCoupon,
 	SystemSetting,
 	TeacherHoursAdjustment,
 	TeacherSessionNote,
@@ -352,6 +373,261 @@ def _get_active_plan_request(user):
 		.select_related("plan")
 		.first()
 	)
+
+
+def _get_eligible_styleplus_students(cutoff_date=None):
+	"""
+	Retorna lista de tuplas (user, latest_plan_request) para:
+	1) Todas las usuarias que tengan un plan activo o hayan tenido un plan confirmado
+	   vigente entre el 01/10/2026 (cutoff_date) y la fecha.
+	2) Todas las personas en la base de datos con rol de profesora (profesor/profesora),
+	   administrador o recepcionista.
+	"""
+	if cutoff_date is None:
+		cutoff_date = datetime(2026, 10, 1).date()
+	cutoff_dt = _combine_local_datetime(cutoff_date, time(0, 0))
+	now = timezone.now()
+
+	confirmed_plans = list(
+		PlanRequest.objects.filter(estado=PlanRequestStatus.CONFIRMED)
+		.select_related("user", "plan")
+		.order_by("-updated_at", "-created_at")
+	)
+	eligible_by_user = {}
+	latest_plan_by_user = {}
+	for pr in confirmed_plans:
+		if not pr.user_id or not getattr(pr.user, "email", None):
+			continue
+		if pr.user_id not in latest_plan_by_user:
+			latest_plan_by_user[pr.user_id] = pr
+		if pr.user_id in eligible_by_user:
+			continue
+		valid_until = _get_plan_valid_until(pr)
+		start_dt = _ensure_aware_datetime(pr.updated_at or pr.created_at)
+		if valid_until >= cutoff_dt or start_dt >= cutoff_dt or valid_until > now:
+			eligible_by_user[pr.user_id] = (pr.user, pr)
+
+	# Incluir también a quienes tengan rol de profesora (profesor/profesora), administrador y recepcionista
+	staff_users = list(
+		User.objects.filter(
+			role__in=(UserRole.TEACHER, "profesora", UserRole.ADMIN, UserRole.RECEPTION),
+			is_active=True,
+		).order_by("created_at")
+	)
+	for staff_user in staff_users:
+		if not getattr(staff_user, "email", None):
+			continue
+		if staff_user.id not in eligible_by_user:
+			eligible_by_user[staff_user.id] = (staff_user, latest_plan_by_user.get(staff_user.id))
+
+	return list(eligible_by_user.values())
+
+
+STYLEPLUS_BATCH_LIMIT = 99
+STYLEPLUS_BATCH_INTERVAL_HOURS = 30
+
+
+def _enqueue_styleplus_eligible_users(cutoff_date=None):
+	"""
+	Asegura que todas las personas elegibles (alumnas con plan vigente desde cutoff_date
+	y staff con rol profesor/profesora, administrador, recepcionista) tengan su registro
+	StudentPartnerCoupon creado en la cola (email_sent=False si aún no se les ha enviado).
+	Retorna la cantidad de nuevos registros encolados.
+	"""
+	eligible_students = _get_eligible_styleplus_students(cutoff_date=cutoff_date)
+	existing_by_user = {
+		c.user_id: c
+		for c in StudentPartnerCoupon.objects.all()
+	}
+	existing_by_email = {
+		(c.email or "").strip().lower(): c
+		for c in existing_by_user.values()
+		if c.email
+	}
+
+	newly_enqueued = 0
+	for student_user, plan_req in eligible_students:
+		clean_email = (student_user.email or "").strip().lower()
+		if not clean_email:
+			continue
+		coupon_record = existing_by_user.get(student_user.id) or existing_by_email.get(clean_email)
+		if coupon_record is not None:
+			continue
+		with transaction.atomic():
+			coupon_record = StudentPartnerCoupon.objects.create(
+				user=student_user,
+				plan_request=plan_req,
+				email=clean_email,
+				rut=getattr(student_user, "rut", None) or None,
+				nombre_alumna=student_user.get_full_name() or clean_email,
+				code=generate_unique_student_styleplus_code(),
+				descuento_porcentaje=10,
+				is_active=True,
+				email_sent=False,
+			)
+			existing_by_user[student_user.id] = coupon_record
+			existing_by_email[clean_email] = coupon_record
+			newly_enqueued += 1
+
+	return newly_enqueued
+
+
+def _get_styleplus_queue_state(cutoff_date=None):
+	"""
+	Calcula el estado completo de la cola de envío masivo (tandas de máx. 99 correos
+	con 30 horas de diferencia) y las métricas para la barra de progreso.
+	"""
+	if cutoff_date is None:
+		cutoff_date = datetime(2026, 10, 1).date()
+
+	now = timezone.now()
+	window_start = now - timedelta(hours=STYLEPLUS_BATCH_INTERVAL_HOURS)
+
+	eligible_list = _get_eligible_styleplus_students(cutoff_date=cutoff_date)
+	all_coupons = list(StudentPartnerCoupon.objects.select_related("user").order_by("-sent_at", "-created_at"))
+
+	sent_coupons = [c for c in all_coupons if c.email_sent]
+	queued_coupons = [c for c in all_coupons if not c.email_sent]
+
+	sent_user_ids = {c.user_id for c in sent_coupons}
+	sent_emails = {(c.email or "").strip().lower() for c in sent_coupons if c.email}
+	queued_user_ids = {c.user_id for c in queued_coupons}
+	queued_emails = {(c.email or "").strip().lower() for c in queued_coupons if c.email}
+
+	not_enqueued_yet_count = sum(
+		1
+		for u, _ in eligible_list
+		if u.id not in sent_user_ids
+		and u.id not in queued_user_ids
+		and (u.email or "").strip().lower() not in sent_emails
+		and (u.email or "").strip().lower() not in queued_emails
+	)
+
+	sent_in_window = [
+		c for c in sent_coupons
+		if c.sent_at is not None and _ensure_aware_datetime(c.sent_at) >= window_start
+	]
+	sent_in_window_count = len(sent_in_window)
+	available_slots_in_batch = max(STYLEPLUS_BATCH_LIMIT - sent_in_window_count, 0)
+
+	next_batch_at = None
+	cooldown_remaining_label = ""
+	if sent_in_window:
+		latest_in_window = max(_ensure_aware_datetime(c.sent_at) for c in sent_in_window)
+		candidate_next = latest_in_window + timedelta(hours=STYLEPLUS_BATCH_INTERVAL_HOURS)
+		if available_slots_in_batch == 0 and candidate_next > now:
+			next_batch_at = _get_safe_local_datetime(candidate_next)
+			rem = candidate_next - now
+			total_minutes = max(int(rem.total_seconds() // 60), 1)
+			rem_hours = total_minutes // 60
+			rem_mins = total_minutes % 60
+			if rem_hours > 0:
+				cooldown_remaining_label = f"{rem_hours}h {rem_mins}m"
+			else:
+				cooldown_remaining_label = f"{rem_mins} min"
+
+	already_sent_count = len(sent_coupons)
+	queued_count = len(queued_coupons)
+	pending_total_count = queued_count + not_enqueued_yet_count
+	total_target_count = already_sent_count + pending_total_count
+
+	if total_target_count > 0:
+		progress_sent_percent = round((already_sent_count / total_target_count) * 100)
+		progress_queued_percent = max(0, min(100 - progress_sent_percent, round((queued_count / total_target_count) * 100)))
+	else:
+		progress_sent_percent = 0
+		progress_queued_percent = 0
+
+	remaining_batches_needed = (
+		(pending_total_count + STYLEPLUS_BATCH_LIMIT - 1) // STYLEPLUS_BATCH_LIMIT
+		if pending_total_count > 0
+		else 0
+	)
+
+	return {
+		"styleplus_batch_limit": STYLEPLUS_BATCH_LIMIT,
+		"styleplus_batch_interval_hours": STYLEPLUS_BATCH_INTERVAL_HOURS,
+		"styleplus_eligible_total": total_target_count,
+		"styleplus_already_sent_count": already_sent_count,
+		"styleplus_queued_count": queued_count,
+		"styleplus_not_enqueued_yet_count": not_enqueued_yet_count,
+		"styleplus_pending_send_count": pending_total_count,
+		"styleplus_used_count": sum(1 for c in all_coupons if not c.is_active),
+		"styleplus_sent_in_window_count": sent_in_window_count,
+		"styleplus_available_slots_in_batch": available_slots_in_batch,
+		"styleplus_can_send_batch_now": available_slots_in_batch > 0,
+		"styleplus_next_batch_at": next_batch_at,
+		"styleplus_cooldown_remaining_label": cooldown_remaining_label,
+		"styleplus_progress_sent_percent": progress_sent_percent,
+		"styleplus_progress_queued_percent": progress_queued_percent,
+		"styleplus_remaining_batches_needed": remaining_batches_needed,
+		"styleplus_student_coupons": all_coupons[:30],
+	}
+
+
+def _process_styleplus_email_queue_batch(cutoff_date=None, enqueue_new=True):
+	"""
+	Encola a las personas elegibles pendientes y envía hasta un máximo de 99 correos
+	por tanda cada 30 horas desde beneficios@cimapilates.cl.
+	"""
+	newly_enqueued = 0
+	if enqueue_new:
+		newly_enqueued = _enqueue_styleplus_eligible_users(cutoff_date=cutoff_date)
+
+	state_before = _get_styleplus_queue_state(cutoff_date=cutoff_date)
+	available_slots = state_before["styleplus_available_slots_in_batch"]
+
+	if available_slots <= 0:
+		return {
+			"newly_enqueued": newly_enqueued,
+			"sent_now": 0,
+			"queued_remaining": StudentPartnerCoupon.objects.filter(email_sent=False).count(),
+			"blocked_by_cooldown": True,
+			"next_batch_at": state_before["styleplus_next_batch_at"],
+			"cooldown_remaining_label": state_before["styleplus_cooldown_remaining_label"],
+		}
+
+	queued_batch = list(
+		StudentPartnerCoupon.objects.filter(email_sent=False)
+		.select_related("user")
+		.order_by("created_at", "id")[:available_slots]
+	)
+
+	sent_now = 0
+	for coupon_record in queued_batch:
+		clean_email = (coupon_record.email or "").strip().lower()
+		if not clean_email:
+			continue
+		full_name = (
+			coupon_record.nombre_alumna
+			or (coupon_record.user.get_full_name() if coupon_record.user_id else "")
+			or clean_email
+		)
+		send_student_styleplus_benefit_email(
+			email=clean_email,
+			full_name=full_name,
+			coupon_code=coupon_record.code,
+			fail_silently=True,
+		)
+		coupon_record.email_sent = True
+		coupon_record.sent_at = timezone.now()
+		coupon_record.save(update_fields=["email_sent", "sent_at"])
+		sent_now += 1
+
+	if sent_now > 0:
+		SystemSetting.set_setting("styleplus_last_batch_at", timezone.now().isoformat())
+	if StudentPartnerCoupon.objects.filter(email_sent=False).exists():
+		SystemSetting.set_setting("styleplus_queue_auto_enabled", "true")
+
+	state_after = _get_styleplus_queue_state(cutoff_date=cutoff_date)
+	return {
+		"newly_enqueued": newly_enqueued,
+		"sent_now": sent_now,
+		"queued_remaining": state_after["styleplus_queued_count"],
+		"blocked_by_cooldown": False,
+		"next_batch_at": state_after["styleplus_next_batch_at"],
+		"cooldown_remaining_label": state_after["styleplus_cooldown_remaining_label"],
+	}
 
 
 def _get_week_bounds_from_datetime(value):
@@ -1491,6 +1767,8 @@ def dashboard_redirect(request):
 		target = reverse("core:reception_dashboard")
 	elif role == UserRole.TEACHER:
 		target = reverse("core:teacher_dashboard")
+	elif role == UserRole.BENEFICIARY:
+		target = reverse("core:beneficiary_dashboard")
 	else:
 		target = reverse("core:student_dashboard")
 	if query_string:
@@ -1544,8 +1822,10 @@ def student_dashboard(request):
 		initial_data = {"periodo": selected_period}
 		if selected_plan is not None:
 			initial_data["plan_slug"] = selected_plan.slug
+		if request.GET.get("cupon"):
+			initial_data["codigo_cupon"] = request.GET.get("cupon").strip().upper()
 		plan_request_form = PlanRequestForm(initial=initial_data, user=request.user)
-		open_plan_modal = request.GET.get("open_plan") == "1"
+		open_plan_modal = request.GET.get("open_plan") == "1" or bool(request.GET.get("cupon"))
 
 	current_plan_valid_until = None
 	current_plan_remaining_label = None
@@ -1717,19 +1997,32 @@ def public_single_class_booking(request):
 						return redirect(f"{reverse('core:public_single_class_booking')}?tipo={tipo_clase}")
 
 					single_class_booking = booking_form.save()
-					class_name = "Clase de Prueba ($5.000)" if single_class_booking.tipo_clase == "prueba" else "Clase Suelta ($9.990)"
-					send_single_class_request_received_email(
-						single_class_booking.email,
-						f"{single_class_booking.nombre} {single_class_booking.apellido or ''}".strip(),
-						_format_session_label(class_session),
-						single_class_booking.get_metodo_pago_display(),
-						class_type_name=class_name,
-					)
-					msg_type = "clase de prueba ($5.000)" if single_class_booking.tipo_clase == "prueba" else "clase suelta ($9.990)"
-					messages.success(
-						request,
-						f"Tu solicitud de {msg_type} fue recibida. Te enviaremos un correo con la confirmacion de recepcion.",
-					)
+					full_student_name = f"{single_class_booking.nombre} {single_class_booking.apellido or ''}".strip()
+					if single_class_booking.metodo_pago == PaymentMethod.COUPON:
+						send_single_class_confirmed_email(
+							single_class_booking.email,
+							full_student_name,
+							_format_session_label(class_session),
+							class_type_name="Clase de Prueba Gratis (💅 Beneficio Style.plus x Cima.Pilates)",
+						)
+						messages.success(
+							request,
+							f"¡Tu cupón {single_class_booking.codigo_cupon} fue canjeado con éxito! Tu Primera Clase Gratis quedó confirmada inmediatamente.",
+						)
+					else:
+						class_name = "Clase de Prueba ($5.000)" if single_class_booking.tipo_clase == "prueba" else "Clase Suelta ($9.990)"
+						send_single_class_request_received_email(
+							single_class_booking.email,
+							full_student_name,
+							_format_session_label(class_session),
+							single_class_booking.get_metodo_pago_display(),
+							class_type_name=class_name,
+						)
+						msg_type = "clase de prueba ($5.000)" if single_class_booking.tipo_clase == "prueba" else "clase suelta ($9.990)"
+						messages.success(
+							request,
+							f"Tu solicitud de {msg_type} fue recibida. Te enviaremos un correo con la confirmacion de recepcion.",
+						)
 					return redirect(f"{reverse('core:public_single_class_booking')}?tipo={tipo_clase}&single_class=ok")
 			except IntegrityError:
 				messages.error(request, "No fue posible registrar la solicitud. Intenta nuevamente.")
@@ -2022,12 +2315,9 @@ def _build_admin_overview_context(selected_month=None):
 	trial_classes_month = [b for b in confirmed_single_bookings_month if getattr(b, "tipo_clase", "prueba") == "prueba"]
 	suelta_classes_month = [b for b in confirmed_single_bookings_month if getattr(b, "tipo_clase", "prueba") == "suelta"]
 
-	plans_revenue = sum(
-		p.plan.precio_mensual if p.periodo == PlanBillingPeriod.MONTHLY
-		else (p.plan.precio_trimestral if p.periodo == PlanBillingPeriod.QUARTERLY else p.plan.precio_semestral)
-		for p in confirmed_plans_month
-	)
-	trial_revenue = len(trial_classes_month) * 5000
+	plans_revenue = sum(p.precio_final for p in confirmed_plans_month)
+	paid_trial_classes_month = [b for b in trial_classes_month if getattr(b, "metodo_pago", "") != PaymentMethod.COUPON]
+	trial_revenue = len(paid_trial_classes_month) * 5000
 	suelta_revenue = len(suelta_classes_month) * 9990
 	total_revenue_month = plans_revenue + trial_revenue + suelta_revenue
 
@@ -2298,6 +2588,68 @@ def admin_dashboard(request):
 			messages.success(request, f"El plan de {student.get_full_name() or student.email} fue cancelado exitosamente.")
 			return redirect("core:admin_dashboard")
 
+		if action == "update_user_role":
+			email = (request.POST.get("user_email") or "").strip().lower()
+			new_role = (request.POST.get("new_role") or "").strip()
+			valid_roles = {choice[0] for choice in UserRole.choices}
+			if not email or new_role not in valid_roles:
+				messages.error(request, "Ingresa un correo válido y selecciona un rol válido.")
+				return redirect("core:admin_dashboard")
+			target_user = User.objects.filter(email__iexact=email).first()
+			if target_user is None:
+				messages.error(request, "No encontramos un usuario registrado con ese correo.")
+				return redirect("core:admin_dashboard")
+			target_user.role = new_role
+			target_user.save(update_fields=["role"])
+			messages.success(
+				request,
+				f"El rol de {target_user.get_full_name() or target_user.email} fue actualizado a '{target_user.get_role_display()}'.",
+			)
+			return redirect("core:admin_dashboard")
+
+		if action == "send_mass_styleplus_benefit":
+			if request.user.role != UserRole.ADMIN:
+				messages.error(request, "Solo los administradores pueden ejecutar la generación y envío masivo de este beneficio.")
+				return redirect("core:admin_dashboard")
+
+			cutoff_raw = (request.POST.get("cutoff_date") or "2026-10-01").strip()
+			try:
+				cutoff_date = datetime.strptime(cutoff_raw, "%Y-%m-%d").date()
+			except ValueError:
+				cutoff_date = datetime(2026, 10, 1).date()
+
+			batch_result = _process_styleplus_email_queue_batch(cutoff_date=cutoff_date, enqueue_new=True)
+			sent_now = batch_result["sent_now"]
+			newly_enqueued = batch_result["newly_enqueued"]
+			queued_remaining = batch_result["queued_remaining"]
+			blocked_by_cooldown = batch_result["blocked_by_cooldown"]
+			next_batch_at = batch_result["next_batch_at"]
+			cooldown_label = batch_result["cooldown_remaining_label"]
+
+			if sent_now > 0 and queued_remaining > 0:
+				next_str = next_batch_at.strftime("%d/%m/%Y a las %H:%M") if next_batch_at else "en 30 horas"
+				messages.success(
+					request,
+					f"Tanda procesada desde beneficios@cimapilates.cl: se enviaron {sent_now} correos en esta tanda (máx. {STYLEPLUS_BATCH_LIMIT} cada {STYLEPLUS_BATCH_INTERVAL_HOURS} hrs) y quedaron {queued_remaining} correos en cola para la siguiente tanda programada el {next_str}.",
+				)
+			elif sent_now > 0:
+				messages.success(
+					request,
+					f"Envío masivo completado desde beneficios@cimapilates.cl: se enviaron {sent_now} correos en esta tanda y la cola quedó 100% al día (0 pendientes).",
+				)
+			elif blocked_by_cooldown and queued_remaining > 0:
+				next_str = next_batch_at.strftime("%d/%m/%Y a las %H:%M") if next_batch_at else "30 horas después de la última tanda"
+				messages.info(
+					request,
+					f"Se alcanzó el límite de {STYLEPLUS_BATCH_LIMIT} correos en la tanda actual (ventana de {STYLEPLUS_BATCH_INTERVAL_HOURS} hrs). Hay {queued_remaining} correos en cola (incluyendo {newly_enqueued} nuevos encolados) que se enviarán en la próxima tanda el {next_str} (faltan {cooldown_label}).",
+				)
+			else:
+				messages.info(
+					request,
+					"No había personas nuevas pendientes de envío; todas las personas elegibles ya recibieron su código anteriormente.",
+				)
+			return redirect("core:admin_dashboard")
+
 	pending_plan_requests = list(
 		PlanRequest.objects.filter(estado__in=(PlanRequestStatus.PENDING, PlanRequestStatus.UNDER_REVIEW))
 		.select_related("user", "plan")
@@ -2383,6 +2735,24 @@ def admin_dashboard(request):
 	except ValueError:
 		selected_month = timezone.localdate().replace(day=1)
 
+	if (
+		SystemSetting.get_setting("styleplus_queue_auto_enabled", "false").lower() == "true"
+		and StudentPartnerCoupon.objects.filter(email_sent=False).exists()
+	):
+		pre_state = _get_styleplus_queue_state(cutoff_date=datetime(2026, 10, 1).date())
+		if pre_state["styleplus_available_slots_in_batch"] > 0:
+			auto_res = _process_styleplus_email_queue_batch(
+				cutoff_date=datetime(2026, 10, 1).date(),
+				enqueue_new=False,
+			)
+			if auto_res["sent_now"] > 0:
+				messages.success(
+					request,
+					f"Cola automática Style.plus: se enviaron {auto_res['sent_now']} correos de la siguiente tanda tras cumplirse las {STYLEPLUS_BATCH_INTERVAL_HOURS} hrs.",
+				)
+
+	styleplus_queue_state = _get_styleplus_queue_state(cutoff_date=datetime(2026, 10, 1).date())
+
 	context = {
 		"selected_month": selected_month,
 		"pending_plan_requests": pending_plan_requests,
@@ -2397,6 +2767,7 @@ def admin_dashboard(request):
 		"allow_pm_trial_classes": SystemSetting.get_setting("allow_pm_trial_classes", "false").lower() == "true",
 		"all_catalog_plans": list(PlanCatalog.objects.all().order_by("orden")),
 	}
+	context.update(styleplus_queue_state)
 	context.update(_build_admin_overview_context(selected_month=selected_month))
 	return render(request, "core/dashboards/admin.html", context)
 
@@ -3524,6 +3895,301 @@ def email_preview_confirmed(request):
 	return render(request, "emails/plan_confirmed.html", context)
 
 
+def email_preview_benefit_coupon(request):
+	from django.conf import settings
+	if not settings.DEBUG:
+		raise Http404()
+	tipo = request.GET.get("tipo", "primera_clase_gratis")
+	is_free_trial = (tipo != "descuento_10_plan")
+	benefit_title = "Primera Clase de Prueba GRATIS" if is_free_trial else "10% de Descuento en cualquier Plan"
+	action_url = (
+		f"{settings.SITE_URL}/agenda/clase-suelta/?tipo=prueba"
+		if is_free_trial
+		else f"{settings.SITE_URL}/#planes"
+	)
+	context = {
+		"full_name": "Valentina Soto",
+		"coupon_code": "VN-826W-R7LD" if is_free_trial else "VN-XVE7-KBZA",
+		"coupon_type": "primera_clase_gratis" if is_free_trial else "descuento_10_plan",
+		"is_free_trial": is_free_trial,
+		"benefit_title": benefit_title,
+		"partner_name": "Style.plus x Cima.Pilates",
+		"studio_partner": "Style.plus",
+		"action_url": action_url,
+		"site_url": settings.SITE_URL,
+		"reply_to_email": settings.REPLY_TO_EMAIL,
+	}
+	return render(request, "emails/benefit_coupon.html", context)
+
+
+def email_preview_student_styleplus(request):
+	from django.conf import settings
+	if not settings.DEBUG:
+		raise Http404()
+	reply_to = getattr(settings, "BENEFITS_REPLY_TO_EMAIL", "beneficios@cimapilates.cl")
+	instagram_url = getattr(settings, "STYLEPLUS_INSTAGRAM_URL", "https://www.instagram.com/style.plus._/")
+	context = {
+		"full_name": "Camila Pérez",
+		"student_email": "camila.perez@correo.cl",
+		"coupon_code": "SP-9K4M-7X2W",
+		"partner_name": "Style.plus x Cima.Pilates",
+		"studio_partner": "Style.plus",
+		"instagram_url": instagram_url,
+		"site_url": settings.SITE_URL,
+		"reply_to_email": reply_to,
+	}
+	return render(request, "emails/student_styleplus_benefit.html", context)
+
+
+@beneficiary_required
+def beneficiary_dashboard(request):
+	ensure_coupon_pool(BenefitCouponType.FREE_TRIAL, target_count=COUPON_POOL_SIZE)
+	ensure_coupon_pool(BenefitCouponType.DISCOUNT_10, target_count=COUPON_POOL_SIZE)
+
+	validator_email = (request.GET.get("validar_correo") or "").strip().lower()
+	validator_code = (request.GET.get("validar_codigo") or "").strip().upper()
+	validated_student_coupon = None
+	validator_searched = False
+
+	if request.method == "POST":
+		action = request.POST.get("action")
+		if action == "check_student_coupon":
+			validator_email = (request.POST.get("validator_email") or "").strip().lower()
+			validator_code = (request.POST.get("validator_code") or "").strip().upper()
+			validator_searched = True
+			q = models.Q()
+			if validator_email and validator_code:
+				q = models.Q(email__iexact=validator_email, code__iexact=validator_code)
+			elif validator_email:
+				q = models.Q(email__iexact=validator_email)
+			elif validator_code:
+				q = models.Q(code__iexact=validator_code)
+			if q:
+				validated_student_coupon = StudentPartnerCoupon.objects.filter(q).first()
+			if not validator_email and not validator_code:
+				messages.error(request, "Ingresa el correo electrónico de la alumna o su código único (SP-XXXX-XXXX) para validar.")
+
+		elif action == "redeem_student_coupon":
+			coupon_id = request.POST.get("student_coupon_id")
+			validator_email = (request.POST.get("validator_email") or "").strip().lower()
+			validator_code = (request.POST.get("validator_code") or "").strip().upper()
+			with transaction.atomic():
+				target_coupon = None
+				if coupon_id:
+					try:
+						target_coupon = StudentPartnerCoupon.objects.select_for_update().filter(pk=int(coupon_id)).first()
+					except (TypeError, ValueError):
+						target_coupon = None
+				if target_coupon is None and (validator_email or validator_code):
+					q = models.Q()
+					if validator_email and validator_code:
+						q = models.Q(email__iexact=validator_email, code__iexact=validator_code)
+					elif validator_email:
+						q = models.Q(email__iexact=validator_email)
+					elif validator_code:
+						q = models.Q(code__iexact=validator_code)
+					target_coupon = StudentPartnerCoupon.objects.select_for_update().filter(q).first()
+
+				if target_coupon is None:
+					messages.error(request, "No se encontró ningún cupón de alumna asociado a ese correo o código.")
+					return redirect("core:beneficiary_dashboard")
+
+				if not target_coupon.is_active:
+					used_label = target_coupon.used_at.strftime("%d/%m/%Y a las %H:%M") if target_coupon.used_at else "anteriormente"
+					messages.error(
+						request,
+						f"El cupón {target_coupon.code} del correo {target_coupon.email} YA FUE UTILIZADO el {used_label} y se encuentra desactivado (1 solo uso por alumna).",
+					)
+					return redirect(f"{reverse('core:beneficiary_dashboard')}?validar_correo={target_coupon.email}#validador-alumnas")
+
+				target_coupon.is_active = False
+				target_coupon.used_at = timezone.now()
+				target_coupon.validated_by = request.user
+				target_coupon.save(update_fields=["is_active", "used_at", "validated_by"])
+
+			messages.success(
+				request,
+				f"¡Cupón {target_coupon.code} de {target_coupon.nombre_alumna or target_coupon.email} ({target_coupon.email}) validado exitosamente! Se aplicó su 10% OFF en Style.plus y el código quedó apagado.",
+			)
+			return redirect(f"{reverse('core:beneficiary_dashboard')}?validar_correo={target_coupon.email}#validador-alumnas")
+
+		elif action == "send_coupon":
+			client_email = (request.POST.get("client_email") or "").strip().lower()
+			client_name = (request.POST.get("client_name") or "").strip()
+			coupon_type = (request.POST.get("coupon_type") or "").strip()
+			specific_coupon_id = request.POST.get("coupon_id")
+
+			if not client_email or coupon_type not in {BenefitCouponType.FREE_TRIAL, BenefitCouponType.DISCOUNT_10}:
+				messages.error(request, "Por favor ingresa un correo electrónico válido y selecciona el tipo de beneficio.")
+				return redirect("core:beneficiary_dashboard")
+
+			benefit_label = "Primera Clase Gratis" if coupon_type == BenefitCouponType.FREE_TRIAL else "10% de Descuento en Plan"
+
+			# Si es cupón de clase de prueba gratis, cruzar con la tabla de clases de prueba (correo y RUT si la usuaria existe)
+			matched_user = User.objects.filter(email__iexact=client_email).first()
+			client_rut = getattr(matched_user, "rut", None) if matched_user else None
+
+			if coupon_type == BenefitCouponType.FREE_TRIAL:
+				already_trial, _ = has_redeemed_trial_class(email=client_email, rut=client_rut)
+				if already_trial:
+					messages.error(
+						request,
+						f"La clienta ({client_email}) ya canjeó o tiene registrada su clase de prueba en Cima Pilates, por lo que no puede utilizar el cupón de Primera Clase Gratis (sí puedes enviarle el cupón de 10% OFF en planes).",
+					)
+					return redirect("core:beneficiary_dashboard")
+
+			# Validar 1 cupón por persona/correo para cada tipo de beneficio
+			if has_used_coupon_of_type(coupon_type, email=client_email, rut=client_rut, user=matched_user):
+				messages.error(
+					request,
+					f"El correo {client_email} ya utilizó anteriormente un cupón de {benefit_label} (límite: 1 cupón de cada tipo por persona).",
+				)
+				return redirect("core:beneficiary_dashboard")
+
+			already_sent = BenefitCoupon.objects.filter(
+				coupon_type=coupon_type,
+				sent_to_email__iexact=client_email,
+			).first()
+			if already_sent is not None:
+				messages.error(
+					request,
+					f"Ya se envió anteriormente el cupón {already_sent.code} de {benefit_label} al correo {client_email} (máximo 1 por persona/correo para este beneficio).",
+				)
+				return redirect("core:beneficiary_dashboard")
+
+			with transaction.atomic():
+				coupon = None
+				if specific_coupon_id:
+					try:
+						coupon = BenefitCoupon.objects.select_for_update().filter(
+							pk=int(specific_coupon_id),
+							coupon_type=coupon_type,
+							is_active=True,
+						).first()
+					except (TypeError, ValueError):
+						coupon = None
+
+				if coupon is None:
+					# Prefer an active coupon that hasn't been sent yet; fallback to any active coupon
+					coupon = (
+						BenefitCoupon.objects.select_for_update()
+						.filter(coupon_type=coupon_type, is_active=True, sent_to_email__isnull=True)
+						.order_by("created_at")
+						.first()
+					)
+				if coupon is None:
+					ensure_coupon_pool(coupon_type, target_count=COUPON_POOL_SIZE)
+					coupon = (
+						BenefitCoupon.objects.select_for_update()
+						.filter(coupon_type=coupon_type, is_active=True)
+						.order_by("-created_at")
+						.first()
+					)
+
+				if coupon is None:
+					messages.error(request, "No fue posible obtener un cupón disponible en este momento.")
+					return redirect("core:beneficiary_dashboard")
+
+				# Mark coupon as delivered/redeemed by salon and replenish pool of 30 active coupons
+				coupon.sent_to_email = client_email
+				coupon.sent_to_name = client_name or None
+				coupon.sent_at = timezone.now()
+				coupon.sent_by = request.user
+				coupon.save(update_fields=["sent_to_email", "sent_to_name", "sent_at", "sent_by"])
+
+				# Ensure we always keep 30 available unassigned coupons in the pool as well
+				unassigned_active = BenefitCoupon.objects.filter(
+					coupon_type=coupon_type,
+					is_active=True,
+					sent_to_email__isnull=True,
+				).count()
+				if unassigned_active < COUPON_POOL_SIZE:
+					from .forms import generate_unique_coupon_code
+					for _ in range(COUPON_POOL_SIZE - unassigned_active):
+						BenefitCoupon.objects.create(
+							code=generate_unique_coupon_code(),
+							coupon_type=coupon_type,
+							partner_name="Style.plus x Cima.Pilates",
+							is_active=True,
+						)
+
+			send_benefit_coupon_email(
+				email=client_email,
+				full_name=client_name or client_email,
+				coupon_code=coupon.code,
+				coupon_type=coupon.coupon_type,
+				partner_name="Style.plus x Cima.Pilates",
+			)
+			benefit_label = "Primera Clase Gratis" if coupon.coupon_type == BenefitCouponType.FREE_TRIAL else "10% de Descuento en Plan"
+			messages.success(
+				request,
+				f"¡Cupón {coupon.code} ({benefit_label}) enviado exitosamente al correo {client_email}!",
+			)
+			return redirect("core:beneficiary_dashboard")
+
+	free_trial_coupons = list(
+		BenefitCoupon.objects.filter(
+			coupon_type=BenefitCouponType.FREE_TRIAL,
+			is_active=True,
+			sent_to_email__isnull=True,
+		).order_by("created_at")[:COUPON_POOL_SIZE]
+	)
+	discount_10_coupons = list(
+		BenefitCoupon.objects.filter(
+			coupon_type=BenefitCouponType.DISCOUNT_10,
+			is_active=True,
+			sent_to_email__isnull=True,
+		).order_by("created_at")[:COUPON_POOL_SIZE]
+	)
+	sent_coupons = list(
+		BenefitCoupon.objects.filter(sent_to_email__isnull=False)
+		.order_by("-sent_at", "-created_at")[:50]
+	)
+	used_coupons = list(
+		BenefitCoupon.objects.filter(is_active=False)
+		.order_by("-used_at", "-created_at")[:50]
+	)
+	coupon_usage_logs = list(
+		BenefitCouponUsage.objects.select_related("coupon")
+		.order_by("-used_at")[:50]
+	)
+	if not validator_searched and (validator_email or validator_code):
+		validator_searched = True
+		q = models.Q()
+		if validator_email and validator_code:
+			q = models.Q(email__iexact=validator_email, code__iexact=validator_code)
+		elif validator_email:
+			q = models.Q(email__iexact=validator_email)
+		elif validator_code:
+			q = models.Q(code__iexact=validator_code)
+		validated_student_coupon = StudentPartnerCoupon.objects.filter(q).first()
+
+	used_student_styleplus_coupons = list(
+		StudentPartnerCoupon.objects.filter(is_active=False)
+		.order_by("-used_at", "-created_at")[:50]
+	)
+
+	context = {
+		"partner_name": "Style.plus x Cima.Pilates",
+		"studio_partner": "Style.plus",
+		"free_trial_coupons": free_trial_coupons,
+		"discount_10_coupons": discount_10_coupons,
+		"free_trial_available_count": len(free_trial_coupons),
+		"discount_10_available_count": len(discount_10_coupons),
+		"sent_coupons": sent_coupons,
+		"used_coupons": used_coupons,
+		"coupon_usage_logs": coupon_usage_logs,
+		"total_sent_count": BenefitCoupon.objects.filter(sent_to_email__isnull=False).count(),
+		"total_used_count": BenefitCoupon.objects.filter(is_active=False).count(),
+		"validator_email": validator_email,
+		"validator_code": validator_code,
+		"validator_searched": validator_searched,
+		"validated_student_coupon": validated_student_coupon,
+		"used_student_styleplus_coupons": used_student_styleplus_coupons,
+	}
+	return render(request, "core/dashboards/beneficiary.html", context)
+
+
 def dev_switch_user(request):
 	from django.conf import settings
 	if not settings.DEBUG:
@@ -3534,8 +4200,18 @@ def dev_switch_user(request):
 	if user:
 		user.backend = "accounts.backends.EmailBackend"
 		login(request, user)
+		next_url = request.GET.get("next")
+		if next_url and next_url.startswith("/"):
+			return redirect(next_url)
 		if role in {"administrador", "recepcionista"}:
 			return redirect("core:admin_schedule")
+		if role == UserRole.BENEFICIARY:
+			return redirect("core:beneficiary_dashboard")
+		if role == UserRole.STUDENT:
+			if request.GET.get("open_plan") == "1":
+				cupon_param = f"&cupon={request.GET.get('cupon')}" if request.GET.get("cupon") else ""
+				return redirect(f"{reverse('core:student_dashboard')}?open_plan=1{cupon_param}")
+			return redirect("core:student_dashboard")
 		return redirect("core:teacher_dashboard")
 	return redirect("core:home")
 

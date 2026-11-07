@@ -1,0 +1,341 @@
+{% extends 'base.html' %}
+{% block title %}Panel de Beneficios | Style.plus x Cima.Pilates{% endblock %}
+{% block content %}
+<section class="mx-auto max-w-7xl px-5 py-12 lg:px-8"
+         x-data="{
+           selectedType: 'primera_clase_gratis',
+           selectedCouponId: '',
+           selectedCouponCode: '',
+           selectCoupon(id, code, ctype) {
+             this.selectedCouponId = id;
+             this.selectedCouponCode = code;
+             this.selectedType = ctype;
+             window.scrollTo({ top: document.getElementById('form-canje').offsetTop - 100, behavior: 'smooth' });
+           },
+           clearSpecificCoupon() {
+             this.selectedCouponId = '';
+             this.selectedCouponCode = '';
+           }
+         }">
+  <!-- Encabezado del Dashboard -->
+  <div class="rounded-[2rem] bg-olive p-8 text-ivory md:p-10">
+    <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <div>
+        <p class="text-xs font-medium uppercase tracking-luxe text-butter">Beneficio Corporativo · Style.plus x Cima.Pilates 💅</p>
+        <h1 class="mt-3 font-serif text-3xl font-light leading-tight sm:text-4xl">Dashboard de Beneficios Style.plus x Cima.Pilates</h1>
+        <p class="mt-3 max-w-2xl text-sm leading-relaxed text-ivory/85">
+          Envía cupones únicos del beneficio <strong>Style.plus x Cima.Pilates</strong> a tus clientas directo a su correo electrónico con las instrucciones de canje. El sistema mantiene siempre una base activa de 30 códigos únicos e impredecibles por cada tipo de beneficio.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        <a href="{% url 'core:email_preview_benefit_coupon' %}?tipo=primera_clase_gratis" target="_blank" class="rounded-full bg-ivory px-4 py-2 text-xs font-semibold text-olive transition-colors hover:bg-butter">Ver Correo Tipo (Clase Gratis)</a>
+        <a href="{% url 'core:email_preview_benefit_coupon' %}?tipo=descuento_10_plan" target="_blank" class="rounded-full bg-ivory px-4 py-2 text-xs font-semibold text-olive transition-colors hover:bg-butter">Ver Correo Tipo (10% OFF Plan)</a>
+        <a href="{% url 'core:email_preview_student_styleplus' %}" target="_blank" class="rounded-full bg-ivory px-4 py-2 text-xs font-semibold text-olive transition-colors hover:bg-butter">Ver Correo Tipo (Alumnas en Style.plus)</a>
+        <a href="{% url 'accounts:profile' %}" class="rounded-full border border-ivory/30 px-5 py-2 text-xs font-semibold text-ivory transition-colors hover:bg-ivory/10">Mi perfil</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Indicadores de Base de Cupones -->
+  <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="rounded-[1.5rem] border border-olive/12 bg-card p-6">
+      <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Pool Disponible · Clase Gratis</p>
+      <p class="mt-2 font-serif text-3xl text-olive">{{ free_trial_available_count }}</p>
+      <p class="mt-1 text-xs text-charcoal/70">Cupones activos de 1ª Clase Gratis listos para entregar.</p>
+    </div>
+    <div class="rounded-[1.5rem] border border-olive/12 bg-card p-6">
+      <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Pool Disponible · 10% OFF Plan</p>
+      <p class="mt-2 font-serif text-3xl text-olive">{{ discount_10_available_count }}</p>
+      <p class="mt-1 text-xs text-charcoal/70">Cupones activos de 10% de descuento en planes.</p>
+    </div>
+    <div class="rounded-[1.5rem] border border-olive/12 bg-card p-6">
+      <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Beneficios Enviados</p>
+      <p class="mt-2 font-serif text-3xl text-charcoal">{{ total_sent_count }}</p>
+      <p class="mt-1 text-xs text-charcoal/70">Correos enviados por Style.plus x Cima.Pilates.</p>
+    </div>
+    <div class="rounded-[1.5rem] border border-olive/12 bg-card p-6">
+      <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Cupones Canjeados</p>
+      <p class="mt-2 font-serif text-3xl text-charcoal">{{ total_used_count }}</p>
+      <p class="mt-1 text-xs text-charcoal/70">Códigos utilizados y repuestos automáticamente.</p>
+    </div>
+  </div>
+
+  <!-- Formulario Manual de Entrega de Beneficio por Correo -->
+  <div id="form-canje" class="mt-8 rounded-[2rem] border border-olive/15 bg-card p-8 shadow-sm">
+    <div class="max-w-3xl">
+      <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Entrega manual · Style.plus x Cima.Pilates</p>
+      <h2 class="mt-2 font-serif text-3xl font-light text-charcoal">Enviar código de beneficio a clienta</h2>
+      <p class="mt-2 text-sm text-charcoal/70">
+        Ingresa el correo electrónico de la clienta de <strong>Style.plus</strong> y selecciona el beneficio <strong>Style.plus x Cima.Pilates</strong>. Recibirá un correo automático con su código único y el paso a paso de cómo utilizarlo.
+      </p>
+    </div>
+
+    <form method="post" class="mt-6 space-y-5">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="send_coupon" />
+      <input type="hidden" name="coupon_id" :value="selectedCouponId" />
+
+      <div x-show="selectedCouponCode" x-cloak class="flex items-center justify-between rounded-2xl border border-olive/25 bg-olive/10 px-4 py-3 text-sm text-charcoal">
+        <span>Código seleccionado manualmente: <strong class="font-mono text-olive" x-text="selectedCouponCode"></strong></span>
+        <button type="button" @click="clearSpecificCoupon()" class="text-xs font-semibold underline text-charcoal/70 hover:text-charcoal">Usar selección automática</button>
+      </div>
+
+      <div class="grid gap-4 md:grid-cols-3">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-charcoal/80">Tipo de Beneficio *</label>
+          <select name="coupon_type" x-model="selectedType" @change="clearSpecificCoupon()"
+                  class="mt-2 block w-full rounded-2xl border border-olive/15 bg-ivory px-4 py-3 text-sm text-charcoal outline-none transition focus:border-olive focus:ring-2 focus:ring-olive/10">
+            <option value="primera_clase_gratis">Primera Clase de Prueba GRATIS</option>
+            <option value="descuento_10_plan">10% de Descuento Único en cualquier Plan</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-charcoal/80">Correo Electrónico de la Clienta *</label>
+          <input type="email" name="client_email" required placeholder="clienta@correo.com"
+                 class="mt-2 block w-full rounded-2xl border border-olive/15 bg-ivory px-4 py-3 text-sm text-charcoal outline-none transition focus:border-olive focus:ring-2 focus:ring-olive/10" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-charcoal/80">Nombre de la Clienta (Opcional)</label>
+          <input type="text" name="client_name" placeholder="Ej: Valentina Soto"
+                 class="mt-2 block w-full rounded-2xl border border-olive/15 bg-ivory px-4 py-3 text-sm text-charcoal outline-none transition focus:border-olive focus:ring-2 focus:ring-olive/10" />
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pt-2">
+        <p class="text-xs text-charcoal/65">
+          <span x-show="selectedType === 'primera_clase_gratis'">
+            * El código permitirá agendar 1 Clase de Prueba a costo $0 ingresándolo en la sección de cupones.
+          </span>
+          <span x-show="selectedType === 'descuento_10_plan'" x-cloak>
+            * El código aplicará un 10% de descuento único al contratar cualquier plan (Mensual, Trimestral o Semestral).
+          </span>
+        </p>
+        <button type="submit" class="rounded-full bg-olive px-7 py-3.5 text-sm font-semibold text-ivory shadow-sm transition-all hover:bg-forest">
+          Enviar Cupón por Correo
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Validador de Códigos de Alumnas Cima Pilates (10% OFF en Style.plus) -->
+  <div id="validador-alumnas" class="mt-8 rounded-[2rem] border border-olive/20 bg-card p-8 shadow-sm">
+    <div class="max-w-3xl">
+      <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Validador de Beneficio · Alumnas Cima.Pilates en Style.plus 💅</p>
+      <h2 class="mt-2 font-serif text-3xl font-light text-charcoal">Validar y canjear 10% OFF de Alumna Cima Pilates</h2>
+      <p class="mt-2 text-sm text-charcoal/70">
+        Cuando una alumna de Cima Pilates agende en <strong>Style.plus</strong> y envíe la captura de su correo, ingresa aquí su <strong>correo electrónico</strong> (y/o su código <code>SP-XXXX-XXXX</code>) para verificar que esté activo y marcarlo como utilizado (1 único uso).
+      </p>
+    </div>
+
+    <form method="post" action="#validador-alumnas" class="mt-6 grid gap-4 md:grid-cols-[1fr_1fr_auto] items-end">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="check_student_coupon" />
+      <div>
+        <label class="block text-xs font-bold uppercase tracking-wider text-charcoal/80">Correo Electrónico de la Alumna</label>
+        <input type="email" name="validator_email" value="{{ validator_email }}" placeholder="alumna@correo.com"
+               class="mt-2 block w-full rounded-2xl border border-olive/15 bg-ivory px-4 py-3 text-sm text-charcoal outline-none transition focus:border-olive focus:ring-2 focus:ring-olive/10" />
+      </div>
+      <div>
+        <label class="block text-xs font-bold uppercase tracking-wider text-charcoal/80">Código del Cupón (Opcional)</label>
+        <input type="text" name="validator_code" value="{{ validator_code }}" placeholder="Ej: SP-XXXX-XXXX"
+               class="mt-2 block w-full rounded-2xl border border-olive/15 bg-ivory px-4 py-3 text-sm text-charcoal uppercase outline-none transition focus:border-olive focus:ring-2 focus:ring-olive/10" />
+      </div>
+      <button type="submit" class="rounded-full bg-olive px-7 py-3.5 text-sm font-semibold text-ivory shadow-sm transition-all hover:bg-forest">
+        Validar Correo / Código
+      </button>
+    </form>
+
+    {% if validator_searched %}
+      <div class="mt-6">
+        {% if validated_student_coupon %}
+          {% if validated_student_coupon.is_active %}
+            <div class="rounded-2xl border-2 border-emerald-600/30 bg-emerald-50/70 p-6">
+              <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div>
+                  <span class="inline-block rounded-full bg-emerald-700 px-3 py-1 text-xs font-semibold text-ivory">
+                    ✓ Cupón Válido y Disponible (10% OFF en Style.plus)
+                  </span>
+                  <h4 class="mt-3 font-serif text-2xl text-charcoal">
+                    {{ validated_student_coupon.nombre_alumna|default:validated_student_coupon.email }}
+                  </h4>
+                  <p class="mt-1 text-sm text-charcoal/80">
+                    Correo: <strong>{{ validated_student_coupon.email }}</strong>
+                    {% if validated_student_coupon.rut %} · RUT: <strong>{{ validated_student_coupon.rut }}</strong>{% endif %}
+                  </p>
+                  <p class="mt-1 text-sm text-charcoal/80">
+                    Código asignado: <strong class="font-mono text-base text-olive">{{ validated_student_coupon.code }}</strong>
+                  </p>
+                </div>
+                <form method="post" action="#validador-alumnas"
+                      onsubmit="return confirm('¿Confirmas validar y marcar como USADO este cupón de 10% OFF? Una vez confirmado, el código se apagará y no podrá volver a utilizarse.');">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="redeem_student_coupon" />
+                  <input type="hidden" name="student_coupon_id" value="{{ validated_student_coupon.id }}" />
+                  <button type="submit" class="rounded-full bg-emerald-700 px-6 py-3.5 text-sm font-semibold text-ivory shadow-sm transition hover:bg-emerald-800">
+                    Confirmar Uso y Apagar Cupón
+                  </button>
+                </form>
+              </div>
+            </div>
+          {% else %}
+            <div class="rounded-2xl border-2 border-red-300 bg-red-50 p-6">
+              <span class="inline-block rounded-full bg-red-700 px-3 py-1 text-xs font-semibold text-ivory">
+                ✕ Cupón Inactivo · Ya fue utilizado anteriormente
+              </span>
+              <h4 class="mt-3 font-serif text-2xl text-red-950">
+                {{ validated_student_coupon.nombre_alumna|default:validated_student_coupon.email }} ({{ validated_student_coupon.code }})
+              </h4>
+              <p class="mt-1 text-sm text-red-900/85">
+                El beneficio asociado al correo <strong>{{ validated_student_coupon.email }}</strong> ya fue canjeado el <strong>{{ validated_student_coupon.used_at|date:"d/m/Y \a \l\a\s H:i" }}</strong> y se encuentra apagado (1 único uso por alumna).
+              </p>
+            </div>
+          {% endif %}
+        {% else %}
+          <div class="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950">
+            <strong>No se encontró un cupón válido:</strong> No existe ningún beneficio emitido para el correo o código ingresado. Verifica que esté bien escrito tal como aparece en la captura del correo enviado desde Cima.Pilates.
+          </div>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    {% if used_student_styleplus_coupons %}
+      <div class="mt-6 border-t border-olive/12 pt-5">
+        <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Últimas validaciones en Style.plus</p>
+        <div class="mt-3 grid gap-2.5 sm:grid-cols-2 max-h-60 overflow-y-auto">
+          {% for sc in used_student_styleplus_coupons %}
+            <div class="flex items-center justify-between rounded-xl border border-olive/10 bg-ivory/70 px-4 py-2.5 text-xs">
+              <div>
+                <p class="font-mono font-bold text-charcoal/60 line-through">{{ sc.code }} <span class="font-sans font-normal no-underline text-charcoal/80">· {{ sc.nombre_alumna|default:sc.email }}</span></p>
+                <p class="text-[11px] text-charcoal/60">{{ sc.email }} · Usado el {{ sc.used_at|date:"d/m/Y H:i" }}</p>
+              </div>
+              <span class="rounded-full bg-charcoal/10 px-2.5 py-0.5 text-[10px] font-semibold text-charcoal/70">Apagado</span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Listado de los 30 Cupones Activos por Categoría -->
+  <div class="mt-8 grid gap-6 lg:grid-cols-2">
+    <!-- Pool 1: Primera Clase Gratis (30 cupones) -->
+    <div class="rounded-[2rem] border border-olive/12 bg-card p-7">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Base Activa (30 Códigos)</p>
+          <h3 class="mt-1 font-serif text-2xl text-charcoal">Primera Clase Gratis</h3>
+        </div>
+        <span class="rounded-full bg-olive/15 px-3.5 py-1 text-xs font-semibold text-olive">{{ free_trial_coupons|length }} disponibles</span>
+      </div>
+      <p class="mt-2 text-xs text-charcoal/65">Haz clic en cualquier código si deseas seleccionarlo para enviarlo a una clienta.</p>
+
+      <div class="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-80 overflow-y-auto pr-1">
+        {% for coupon in free_trial_coupons %}
+          <button type="button"
+                  @click="selectCoupon('{{ coupon.id }}', '{{ coupon.code }}', 'primera_clase_gratis')"
+                  class="flex items-center justify-between rounded-xl border border-olive/15 bg-ivory px-3 py-2.5 text-left font-mono text-xs font-semibold text-charcoal transition hover:border-olive hover:bg-olive/10">
+            <span>{{ coupon.code }}</span>
+            <span class="text-[10px] text-olive">Usar</span>
+          </button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Pool 2: 10% Descuento en Planes (30 cupones) -->
+    <div class="rounded-[2rem] border border-olive/12 bg-card p-7">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Base Activa (30 Códigos)</p>
+          <h3 class="mt-1 font-serif text-2xl text-charcoal">10% Descuento en Planes</h3>
+        </div>
+        <span class="rounded-full bg-olive/15 px-3.5 py-1 text-xs font-semibold text-olive">{{ discount_10_coupons|length }} disponibles</span>
+      </div>
+      <p class="mt-2 text-xs text-charcoal/65">Códigos únicos sin correlación para 10% de descuento en cualquier plan.</p>
+
+      <div class="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-80 overflow-y-auto pr-1">
+        {% for coupon in discount_10_coupons %}
+          <button type="button"
+                  @click="selectCoupon('{{ coupon.id }}', '{{ coupon.code }}', 'descuento_10_plan')"
+                  class="flex items-center justify-between rounded-xl border border-olive/15 bg-ivory px-3 py-2.5 text-left font-mono text-xs font-semibold text-charcoal transition hover:border-olive hover:bg-olive/10">
+            <span>{{ coupon.code }}</span>
+            <span class="text-[10px] text-olive">Usar</span>
+          </button>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Historial de Cupones Enviados y Canjeados -->
+  <div class="mt-8 grid gap-6 lg:grid-cols-2">
+    <div class="rounded-[2rem] border border-olive/12 bg-card p-7">
+      <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Seguimiento</p>
+      <h3 class="mt-2 font-serif text-2xl text-charcoal">Últimos cupones enviados por correo</h3>
+      <div class="mt-4 space-y-3 max-h-96 overflow-y-auto">
+        {% if sent_coupons %}
+          {% for item in sent_coupons %}
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-2xl border border-olive/10 bg-ivory/70 px-4 py-3 text-xs">
+              <div>
+                <p class="font-mono text-sm font-bold text-olive">{{ item.code }} <span class="font-sans font-normal text-charcoal/70">· {{ item.get_coupon_type_display }}</span></p>
+                <p class="mt-0.5 text-charcoal/80">Enviado a: <strong>{{ item.sent_to_name|default:item.sent_to_email }}</strong> ({{ item.sent_to_email }})</p>
+                <p class="mt-0.5 text-[11px] text-charcoal/55">{{ item.sent_at|date:"d/m/Y H:i" }}</p>
+              </div>
+              <div>
+                {% if item.is_active %}
+                  <span class="inline-block rounded-full bg-amber-100 px-3 py-1 text-[11px] font-semibold text-amber-800">Pendiente de uso</span>
+                {% else %}
+                  <span class="inline-block rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-semibold text-emerald-800">✓ Canjeado</span>
+                {% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="rounded-2xl border border-dashed border-olive/15 bg-ivory/50 p-5 text-sm text-charcoal/65">Aún no se han enviado cupones por correo.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="rounded-[2rem] border border-olive/12 bg-card p-7">
+      <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Registro en Base de Datos (`registro_uso_cupones`)</p>
+      <h3 class="mt-2 font-serif text-2xl text-charcoal">Cupones utilizados por tipo y clienta</h3>
+      <div class="mt-4 space-y-3 max-h-96 overflow-y-auto">
+        {% if coupon_usage_logs %}
+          {% for log in coupon_usage_logs %}
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-2xl border border-olive/10 bg-ivory/70 px-4 py-3 text-xs">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-mono text-sm font-bold text-charcoal/60 line-through">{{ log.codigo_cupon }}</span>
+                  <span class="rounded-full bg-olive/10 px-2.5 py-0.5 text-[11px] font-semibold text-olive">
+                    {{ log.get_tipo_cupon_display }} ({{ log.tipo_cupon }})
+                  </span>
+                </div>
+                <p class="mt-1 text-charcoal/80">
+                  Clienta: <strong>{{ log.nombre|default:"Clienta" }}</strong> · Correo: <strong>{{ log.email }}</strong>
+                  {% if log.rut %}· RUT: <strong>{{ log.rut }}</strong>{% endif %}
+                </p>
+                <p class="mt-0.5 text-[11px] text-charcoal/55">Fecha canje: {{ log.used_at|date:"d/m/Y H:i" }}</p>
+              </div>
+              <span class="inline-block rounded-full bg-charcoal/10 px-3 py-1 text-[11px] font-semibold text-charcoal/70">Canjeado y Repuesto</span>
+            </div>
+          {% endfor %}
+        {% elif used_coupons %}
+          {% for item in used_coupons %}
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-2xl border border-olive/10 bg-ivory/70 px-4 py-3 text-xs">
+              <div>
+                <p class="font-mono text-sm font-bold text-charcoal/60 line-through">{{ item.code }} <span class="font-sans font-normal no-underline text-charcoal/70">· {{ item.get_coupon_type_display }}</span></p>
+                <p class="mt-0.5 text-charcoal/80">Utilizado por: <strong>{{ item.used_by_email|default:"Clienta" }}</strong> {% if item.used_by_rut %}({{ item.used_by_rut }}){% endif %}</p>
+                <p class="mt-0.5 text-[11px] text-charcoal/55">Fecha canje: {{ item.used_at|date:"d/m/Y H:i" }}</p>
+              </div>
+              <span class="inline-block rounded-full bg-charcoal/10 px-3 py-1 text-[11px] font-semibold text-charcoal/70">Inactivo (Repuesto)</span>
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="rounded-2xl border border-dashed border-olive/15 bg-ivory/50 p-5 text-sm text-charcoal/65">Aún no hay cupones canjeados.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+

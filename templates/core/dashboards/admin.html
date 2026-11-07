@@ -158,6 +158,16 @@
                   · {{ request_item.plan.nombre }} · {{ request_item.get_periodo_display }}
                 </p>
                 <p class="mt-1 text-xs text-charcoal/60">Estado: {{ request_item.get_estado_display }}</p>
+                {% if request_item.codigo_cupon %}
+                  <p class="mt-1 inline-flex items-center gap-1 rounded-full bg-olive/10 px-2.5 py-0.5 text-[11px] font-semibold text-olive">
+                    🎁 Cupón aplicado: {{ request_item.codigo_cupon }} ({{ request_item.descuento_porcentaje|default:10 }}% OFF) · <span class="line-through text-charcoal/50">${{ request_item.precio_base }}</span> → <strong>${{ request_item.precio_final }}</strong>
+                  </p>
+                {% else %}
+                  <p class="mt-1 text-xs text-charcoal/70">Monto del plan: <strong>${{ request_item.precio_base }}</strong></p>
+                {% endif %}
+                {% if request_item.notas %}
+                  <p class="mt-1 text-xs text-charcoal/70">Nota: {{ request_item.notas }}</p>
+                {% endif %}
                 {% if request_item.comprobante_url %}
                   <div class="mt-2">
                     <a href="{{ request_item.comprobante_url }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs text-olive font-semibold hover:underline">
@@ -193,7 +203,7 @@
   </div>
 
   <!-- 3. Accesos Rápidos y Configuración Operativa -->
-  <div class="mt-8 grid gap-4 lg:grid-cols-2">
+  <div class="mt-8 grid gap-4 lg:grid-cols-3">
     <a href="{% url 'core:admin_schedule' %}" class="rounded-[2rem] border border-olive/12 bg-card p-8 transition-transform hover:-translate-y-1">
       <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Agenda administrativa</p>
       <h2 class="mt-3 font-serif text-3xl font-light text-charcoal">Validar clases y agendar manualmente</h2>
@@ -203,6 +213,11 @@
       <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Precios de planes y transferencias</p>
       <h2 class="mt-3 font-serif text-3xl font-light text-charcoal">Editar valores con persistencia</h2>
       <p class="mt-3 text-sm text-charcoal/70">Actualiza tarifas de planes y datos bancarios de transferencia con switch de cuenta secundaria.</p>
+    </a>
+    <a href="{% url 'core:beneficiary_dashboard' %}" class="rounded-[2rem] border border-olive/12 bg-card p-8 transition-transform hover:-translate-y-1">
+      <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">💅 Style.plus x Cima.Pilates</p>
+      <h2 class="mt-3 font-serif text-3xl font-light text-charcoal">Dashboard de Beneficios</h2>
+      <p class="mt-3 text-sm text-charcoal/70">Gestiona y envía cupones de 1ª Clase Gratis y 10% OFF en planes por correo electrónico.</p>
     </a>
   </div>
 
@@ -218,6 +233,136 @@
       <input type="hidden" name="action" value="toggle_pm_trials" />
       <button type="submit" class="rounded-full px-5 py-2.5 text-xs font-semibold transition-all {% if allow_pm_trial_classes %}bg-emerald-700 text-ivory hover:bg-emerald-800{% else %}bg-amber-700 text-ivory hover:bg-amber-800{% endif %}">
         {% if allow_pm_trial_classes %}✓ Habilitadas en PM (Clic para Bloquear){% else %}🔒 Bloqueadas en PM (Clic para Habilitar){% endif %}
+      </button>
+    </form>
+  </div>
+
+  <!-- Exclusivo Administradores: Generación y Envío Masivo Beneficio Style.plus para Alumnas -->
+  <div class="mt-6 rounded-[2rem] border border-olive/15 bg-card p-6 sm:p-8 shadow-sm">
+    <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div class="max-w-3xl">
+        <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Exclusivo Administración · Style.plus x Cima.Pilates 💅</p>
+        <h3 class="mt-2 font-serif text-2xl text-charcoal sm:text-3xl">Cola y Envío Masivo de Beneficio 10% OFF en Style.plus</h3>
+        <p class="mt-2 text-xs sm:text-sm text-charcoal/70 leading-relaxed">
+          Genera un código único (<code>SP-XXXX-XXXX</code>) y encola el envío automático desde <strong>beneficios@cimapilates.cl</strong> en <strong>tandas de máximo {{ styleplus_batch_limit }} correos con {{ styleplus_batch_interval_hours }} horas de diferencia</strong> (respetando el límite diario de 100 correos de Hostinger). Incluye alumnas con plan vigente desde el <strong>01/10/2026</strong> y cuentas activas con rol de <strong>Profesora</strong>, <strong>Administrador</strong> y <strong>Recepcionista</strong>.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <a href="{% url 'core:email_preview_student_styleplus' %}" target="_blank" class="rounded-full border border-olive/25 bg-ivory px-4 py-2.5 text-xs font-semibold text-olive hover:bg-olive/10 transition">
+          Ver Correo Tipo Alumnas
+        </a>
+      </div>
+    </div>
+
+    <!-- Barra de Estado de Envíos y Avance de Cola -->
+    <div class="mt-6 rounded-2xl border border-olive/12 bg-ivory/80 p-5">
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-luxe text-olive-gold">Barra de Estado de Envíos</p>
+          <p class="mt-1 text-sm font-medium text-charcoal">
+            <strong>{{ styleplus_already_sent_count }}</strong> de <strong>{{ styleplus_eligible_total }}</strong> correos enviados
+            <span class="text-charcoal/60">({{ styleplus_progress_sent_percent }}% completado)</span>
+            {% if styleplus_queued_count > 0 %}
+              · <span class="font-semibold text-amber-700">{{ styleplus_queued_count }} en cola con código asignado</span>
+            {% endif %}
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          {% if styleplus_can_send_batch_now %}
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 font-semibold text-emerald-800">
+              <span class="h-2 w-2 rounded-full bg-emerald-600"></span>
+              Tanda habilitada: {{ styleplus_available_slots_in_batch }} de {{ styleplus_batch_limit }} cupos disponibles ahora
+            </span>
+          {% else %}
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 font-semibold text-amber-800">
+              <span class="h-2 w-2 rounded-full bg-amber-600"></span>
+              En espera de {{ styleplus_batch_interval_hours }} hrs · Próxima tanda:
+              {% if styleplus_next_batch_at %}
+                {{ styleplus_next_batch_at|date:"d/m/Y H:i" }} (faltan {{ styleplus_cooldown_remaining_label }})
+              {% else %}
+                en {{ styleplus_batch_interval_hours }} hrs
+              {% endif %}
+            </span>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Barra de Progreso Visual -->
+      <div class="mt-3.5 h-4 w-full overflow-hidden rounded-full bg-olive/10 flex shadow-inner">
+        {% if styleplus_progress_sent_percent > 0 %}
+          <div style="width: {{ styleplus_progress_sent_percent }}%"
+               class="bg-olive transition-all duration-500"
+               title="Enviados: {{ styleplus_already_sent_count }} ({{ styleplus_progress_sent_percent }}%)"></div>
+        {% endif %}
+        {% if styleplus_progress_queued_percent > 0 %}
+          <div style="width: {{ styleplus_progress_queued_percent }}%"
+               class="bg-amber-500/85 transition-all duration-500"
+               title="En cola esperando tanda: {{ styleplus_queued_count }} ({{ styleplus_progress_queued_percent }}%)"></div>
+        {% endif %}
+      </div>
+
+      <div class="mt-3 flex flex-wrap items-center justify-between gap-3 text-[11px] text-charcoal/70">
+        <div class="flex flex-wrap items-center gap-4">
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-2.5 w-2.5 rounded-full bg-olive"></span>
+            <strong>Enviados:</strong> {{ styleplus_already_sent_count }} ({{ styleplus_progress_sent_percent }}%)
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-2.5 w-2.5 rounded-full bg-amber-500"></span>
+            <strong>En cola (con código):</strong> {{ styleplus_queued_count }}
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-2.5 w-2.5 rounded-full bg-olive/20"></span>
+            <strong>Sin encolar aún:</strong> {{ styleplus_not_enqueued_yet_count }}
+          </span>
+        </div>
+        <div>
+          Enviados últimas {{ styleplus_batch_interval_hours }} hrs: <strong>{{ styleplus_sent_in_window_count }} / {{ styleplus_batch_limit }}</strong>
+          {% if styleplus_remaining_batches_needed > 0 %}
+            · Tandas estimadas restantes: <strong>{{ styleplus_remaining_batches_needed }}</strong>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-5 grid gap-3 sm:grid-cols-4">
+      <div class="rounded-2xl border border-olive/10 bg-ivory/70 p-4">
+        <p class="text-[11px] uppercase tracking-luxe text-olive-gold">Total Personas Elegibles</p>
+        <p class="mt-1 font-serif text-2xl text-charcoal">{{ styleplus_eligible_total }}</p>
+        <p class="text-[11px] text-charcoal/60">Alumnas (01/10/2026) + Staff</p>
+      </div>
+      <div class="rounded-2xl border border-olive/10 bg-ivory/70 p-4">
+        <p class="text-[11px] uppercase tracking-luxe text-olive-gold">Ya Enviados</p>
+        <p class="mt-1 font-serif text-2xl text-olive">{{ styleplus_already_sent_count }}</p>
+        <p class="text-[11px] text-charcoal/60">Se omiten en nuevas tandas</p>
+      </div>
+      <div class="rounded-2xl border border-olive/10 bg-ivory/70 p-4">
+        <p class="text-[11px] uppercase tracking-luxe text-olive-gold">En Cola / Pendientes</p>
+        <p class="mt-1 font-serif text-2xl text-amber-700">{{ styleplus_pending_send_count }}</p>
+        <p class="text-[11px] text-charcoal/60">{{ styleplus_queued_count }} en cola · {{ styleplus_not_enqueued_yet_count }} nuevos</p>
+      </div>
+      <div class="rounded-2xl border border-olive/10 bg-ivory/70 p-4">
+        <p class="text-[11px] uppercase tracking-luxe text-olive-gold">Canjeados en Salón</p>
+        <p class="mt-1 font-serif text-2xl text-charcoal">{{ styleplus_used_count }}</p>
+        <p class="text-[11px] text-charcoal/60">Validados y apagados</p>
+      </div>
+    </div>
+
+    <form method="post" class="mt-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-t border-olive/10 pt-5"
+          onsubmit="return confirm('¿Confirmas encolar a las personas pendientes y enviar la tanda disponible (máximo {{ styleplus_batch_limit }} correos cada {{ styleplus_batch_interval_hours }} horas) desde beneficios@cimapilates.cl?');">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="send_mass_styleplus_benefit" />
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-charcoal/75">Planes vigentes desde:</label>
+        <input type="date" name="cutoff_date" value="2026-10-01"
+               class="mt-1.5 rounded-2xl border border-olive/15 bg-ivory px-4 py-2.5 text-sm text-charcoal outline-none focus:border-olive" />
+      </div>
+      <button type="submit" class="rounded-full bg-olive px-7 py-3.5 text-xs sm:text-sm font-semibold text-ivory shadow-sm transition hover:bg-forest">
+        {% if styleplus_can_send_batch_now %}
+          Encolar y Enviar Tanda Ahora (Máx. {{ styleplus_available_slots_in_batch }} correos)
+        {% else %}
+          Encolar Nuevos Pendientes para Próxima Tanda ({{ styleplus_batch_limit }} c/ {{ styleplus_batch_interval_hours }} hrs)
+        {% endif %}
       </button>
     </form>
   </div>
@@ -422,6 +567,29 @@
           </div>
           <button type="submit" class="w-full rounded-full border border-red-200 bg-red-50 py-3 text-sm font-semibold text-red-700 transition hover:bg-red-100">Cancelar Plan Vigente</button>
         </form>
+
+        <div class="mt-8 border-t border-olive/12 pt-6">
+          <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Roles y Alianzas</p>
+          <h3 class="mt-2 font-serif text-2xl font-light text-charcoal">Actualizar rol de usuaria</h3>
+          <p class="mt-1 text-xs text-charcoal/70">Asigna manualmente el rol (ej: <strong>Beneficiada</strong> para 💅 Style.plus x Cima.Pilates) a una cuenta creada.</p>
+          <form method="post" class="mt-4 space-y-3">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="update_user_role" />
+            <div>
+              <input name="user_email" type="email" required class="block w-full rounded-2xl border border-olive/15 bg-ivory px-4 py-2.5 text-sm text-charcoal outline-none transition focus:border-olive focus:ring-2 focus:ring-olive/10" placeholder="correo@usuario.com" />
+            </div>
+            <div>
+              <select name="new_role" required class="block w-full rounded-2xl border border-olive/15 bg-ivory px-4 py-2.5 text-sm text-charcoal outline-none transition focus:border-olive focus:ring-2 focus:ring-olive/10">
+                <option value="beneficiada">💅 Beneficiada (Style.plus x Cima.Pilates)</option>
+                <option value="alumna">Alumna</option>
+                <option value="profesor">Profesor</option>
+                <option value="recepcionista">Recepcionista</option>
+                <option value="administrador">Administrador</option>
+              </select>
+            </div>
+            <button type="submit" class="btn-primary w-full">Actualizar Rol</button>
+          </form>
+        </div>
       </div>
     </div>
 

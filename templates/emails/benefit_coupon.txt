@@ -1,0 +1,25 @@
+Hola {{ full_name }},
+
+Tienes un beneficio exclusivo gracias a Style.plus x Cima.Pilates 💅
+
+Beneficio Style.plus x Cima.Pilates: {{ benefit_title }}
+Tu código único de cupón: {{ coupon_code }}
+
+{% if is_free_trial %}Cómo canjear tu clase de prueba:
+1. Ingresa a la agenda de Clase de Prueba en Cima Pilates: {{ action_url }}
+2. Selecciona el bloque horario de tu preferencia (horario AM de lunes a viernes o sábados).
+3. En el formulario de reserva, ingresa tu código único ({{ coupon_code }}) en la sección "Cupón de Beneficio".
+4. ¡Listo! Tu primera clase quedará agendada de forma 100% gratuita (sin necesidad de subir comprobante de pago).{% else %}Cómo canjear tu descuento:
+1. Crea tu cuenta o inicia sesión en Cima Pilates: {{ site_url }}
+2. En tu Panel de Alumna, elige el plan que quieras contratar (Mensual, Trimestral o Semestral).
+3. En el formulario de solicitud de plan, ingresa tu código único ({{ coupon_code }}) en el campo "Código de cupón de descuento".
+4. Realiza la transferencia bancaria por el monto con el 10% de descuento aplicado y envía tu solicitud.{% endif %}
+
+Importante: Este código es de uso único e intransferible.
+
+Si tienes alguna duda, escríbenos a {{ reply_to_email }}.
+
+Te esperamos en Cima Pilates
+Av. Concha y Toro 3346, Local 41 (4to Piso), Puente Alto
+{{ site_url }}
+
