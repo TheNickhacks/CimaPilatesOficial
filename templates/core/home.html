@@ -11,117 +11,192 @@
       <div class="grid gap-12 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
         <!-- Columna Izquierda: Texto y Características -->
         <div>
-          {% comment "Modal Pop-up: Cyber Cima Deals (Comentado para eventos futuros)" %}
-          <div x-data="{ openCyberModal: true }" x-show="openCyberModal" x-cloak
-            class="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
-            x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 scale-95"
-            x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition ease-in duration-200"
-            x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95">
+          <!-- Modal Pop-up: Black Friday Cima Pilates (27/11 al 30/11) -->
+          <div x-data="{
+            openBfModal: true,
+            guestBase: '{% url 'accounts:signup_student' %}',
+            dashboardBase: '{% url 'core:dashboard_redirect' %}',
+            buildOfferUrl(slug, period) {
+              const params = new URLSearchParams({ plan: slug, period: period, open_plan: '1' });
+              return {% if user.is_authenticated %}`${this.dashboardBase}?${params.toString()}`{% else %}`${this.guestBase}?${params.toString()}`{% endif %};
+            }
+          }"
+          x-show="openBfModal"
+          x-cloak
+          @open-bf-modal.window="openBfModal = true"
+          class="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+          x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 scale-95"
+          x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition ease-in duration-200"
+          x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95">
 
-            <!-- Overlay / Fondo oscurecido -->
-            <div class="fixed inset-0 bg-charcoal/80 backdrop-blur-md" @click="openCyberModal = false"></div>
+            <!-- Overlay / Fondo oscurecido con blur -->
+            <div class="fixed inset-0 bg-black/85 backdrop-blur-md" @click="openBfModal = false"></div>
 
-            <!-- Contenido del Pop-up: Inversión de Color con Fondo Crema y Tarjetas Verde Bosque y Terracota -->
+            <!-- Contenido del Pop-up con Estilo Black Friday Premium -->
             <div
-              class="relative w-full max-w-lg max-h-[88vh] overflow-y-auto rounded-[1.8rem] border border-forest/20 bg-crema p-4 shadow-2xl transition-all text-charcoal z-10 text-center sm:rounded-[2.5rem] sm:p-8 my-auto">
+              class="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-[2rem] border border-white/15 bg-gradient-to-b from-[#161819] via-[#101213] to-black p-5 shadow-2xl text-crema z-10 text-center sm:rounded-[2.5rem] sm:p-8 my-auto">
 
               <!-- Botón Cerrar X -->
-              <button @click="openCyberModal = false" type="button" aria-label="Cerrar modal"
-                class="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border border-forest/20 bg-white/80 text-forest transition-colors hover:bg-forest hover:text-white sm:right-5 sm:top-5 sm:h-9 sm:w-9">
+              <button @click="openBfModal = false" type="button" aria-label="Cerrar modal"
+                class="absolute right-3.5 top-3.5 flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white/80 transition-colors hover:bg-white hover:text-black sm:right-6 sm:top-6 sm:h-9 sm:w-9">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
 
-              <!-- Insignia Cyber Verde Bosque -->
+              <!-- Insignia Black Friday -->
               <div
-                class="inline-flex items-center gap-1.5 rounded-full border border-forest/20 bg-forest px-3 py-1 text-[10px] font-extrabold uppercase tracking-widest text-crema shadow-sm sm:gap-2 sm:px-4 sm:py-1.5 sm:text-xs">
-                <span>🔥</span> EVENTO EXCLUSIVO CYBER CIMA <span>🔥</span>
+                class="inline-flex items-center gap-2 rounded-full border border-sand/40 bg-sand/15 px-3.5 py-1 text-[10px] font-extrabold uppercase tracking-widest text-sand shadow-sm sm:px-4 sm:py-1.5 sm:text-xs">
+                <span>🖤</span> EVENTO ESPECIAL BLACK FRIDAY <span>🖤</span>
               </div>
 
-              <!-- Título -->
-              <h3 class="mt-2.5 font-serif text-2xl font-light text-forest sm:mt-4 sm:text-4xl">
-                ¡Ofertas Increíbles de Cyber!
+              <!-- Título y Fechas -->
+              <h3 class="mt-3 font-serif text-2xl font-light text-white sm:mt-4 sm:text-4xl">
+                ¡Llegó el Black Friday a Cima.Pilates!
               </h3>
-              <div class="mt-1.5 sm:mt-2">
+              <div class="mt-2">
                 <span
-                  class="inline-block rounded-full border border-olive/30 bg-olive/15 px-3 py-0.5 text-[10px] font-semibold text-forest sm:px-4 sm:py-1 sm:text-xs">
-                  📅 Sábado 03/10 (23:59 hrs) al Miércoles 07/10 (23:59 hrs)
+                  class="inline-block rounded-full border border-white/15 bg-white/10 px-4 py-1 text-[11px] font-semibold text-sand sm:text-xs">
+                  📅 Duración: Desde el 27/11 hasta el 30/11 · Cupos limitados por sala
                 </span>
               </div>
+              <p class="mt-2 text-xs sm:text-sm text-crema/75 max-w-lg mx-auto leading-relaxed">
+                Aprovecha nuestros descuentos exclusivos por tiempo limitado en planes de Pilates Reformer.
+              </p>
 
-              <!-- Grid de Ofertas en Tarjetas Verde Olivo y Terracota -->
-              <div class="mt-3.5 grid gap-2.5 text-left sm:mt-5 sm:grid-cols-2 sm:gap-3.5">
-                <!-- Oferta 1: Plan Mensual 12 clases -->
+              <!-- Grid de Ofertas (Antes vs Con Descuento) -->
+              <div class="mt-5 grid gap-3 text-left sm:grid-cols-2 sm:gap-3.5">
+                <!-- 1. Trimestral 8 Clases -->
                 <div
-                  class="rounded-xl border border-olive/30 bg-olive p-3 text-crema shadow-md transition-all hover:scale-[1.01] sm:rounded-2xl sm:p-4">
-                  <div class="flex items-center justify-between">
-                    <span class="text-[9px] font-bold uppercase tracking-wider text-sand sm:text-[10px]">Plan Mensual</span>
-                    <span
-                      class="rounded-md bg-terracota px-1.5 py-0.5 text-[9px] font-extrabold text-white shadow-sm sm:px-2 sm:text-[10px]">Oferta</span>
+                  class="relative flex flex-col justify-between rounded-2xl border border-sand/30 bg-[#212426] p-4 text-crema shadow-lg transition-all hover:border-sand sm:p-5">
+                  <div class="absolute -right-2 -top-2 rounded-full bg-sand px-2.5 py-0.5 text-[9px] font-black uppercase text-black shadow">
+                    10% OFF
                   </div>
-                  <p class="mt-0.5 font-serif text-base font-bold text-crema sm:mt-1 sm:text-lg">12 Clases al Mes</p>
-                  <p class="mt-1 font-serif text-xl font-extrabold text-sand sm:mt-2 sm:text-2xl">
-                    $64.990 <span class="text-xs font-normal text-crema/60 line-through">$79.990</span>
-                  </p>
+                  <div>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-sand">Plan Trimestral</span>
+                    <h4 class="mt-1 font-serif text-lg font-bold text-white">Trimestral 8 Clases</h4>
+                    <p class="text-[11px] text-crema/70">8 clases / mes · 24 clases totales</p>
+
+                    <div class="mt-3.5 pt-3 border-t border-white/10">
+                      <div class="flex items-baseline justify-between">
+                        <span class="text-xs text-crema/50">Antes:</span>
+                        <span class="text-xs text-crema/50 line-through">$153.990</span>
+                      </div>
+                      <div class="flex items-baseline justify-between mt-1">
+                        <span class="text-xs font-semibold text-sand">Con descuento:</span>
+                        <span class="font-serif text-2xl font-bold text-sand">$138.590</span>
+                      </div>
+                      <p class="text-right text-[10px] font-semibold text-emerald-400 mt-0.5">¡Ahorras $15.400!</p>
+                    </div>
+                  </div>
+                  <a :href="buildOfferUrl('plan-8', 'quarterly')"
+                    class="mt-4 block w-full rounded-full bg-sand px-4 py-2.5 text-center text-xs font-black uppercase tracking-wider text-black shadow transition-all hover:bg-white hover:scale-[1.02]">
+                    Contratar por $138.590 🔥
+                  </a>
                 </div>
 
-                <!-- Oferta 2: Nuevo Plan AM (Destacado en Terracota) -->
+                <!-- 2. Trimestral 4 Clases -->
                 <div
-                  class="relative overflow-hidden rounded-xl border border-terracota bg-terracota p-3 text-white shadow-md transition-all hover:scale-[1.01] sm:rounded-2xl sm:p-4">
-                  <div class="flex items-center justify-between">
-                    <span class="text-[9px] font-bold uppercase tracking-wider text-white/90 sm:text-[10px]">Plan AM</span>
-                    <span
-                      class="rounded-md bg-white px-1.5 py-0.5 text-[9px] font-extrabold text-terracota shadow-sm sm:px-2 sm:text-[10px]">Lanzamiento</span>
+                  class="relative flex flex-col justify-between rounded-2xl border border-white/15 bg-[#212426] p-4 text-crema shadow-lg transition-all hover:border-sand sm:p-5">
+                  <div class="absolute -right-2 -top-2 rounded-full bg-terracota px-2.5 py-0.5 text-[9px] font-black uppercase text-white shadow">
+                    15% OFF
                   </div>
-                  <p class="mt-0.5 font-serif text-base font-bold text-white sm:mt-1 sm:text-lg">Nuevo Plan AM (4 Clases)</p>
-                  <p class="mt-1 font-serif text-xl font-extrabold text-white sm:mt-2 sm:text-2xl">
-                    $28.000 <span class="text-xs font-normal text-white/80">/mes</span>
-                  </p>
+                  <div>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-sand">Plan Trimestral</span>
+                    <h4 class="mt-1 font-serif text-lg font-bold text-white">Trimestral 4 Clases</h4>
+                    <p class="text-[11px] text-crema/70">4 clases / mes · 12 clases totales</p>
+
+                    <div class="mt-3.5 pt-3 border-t border-white/10">
+                      <div class="flex items-baseline justify-between">
+                        <span class="text-xs text-crema/50">Antes:</span>
+                        <span class="text-xs text-crema/50 line-through">$96.990</span>
+                      </div>
+                      <div class="flex items-baseline justify-between mt-1">
+                        <span class="text-xs font-semibold text-sand">Con descuento:</span>
+                        <span class="font-serif text-2xl font-bold text-sand">$82.440</span>
+                      </div>
+                      <p class="text-right text-[10px] font-semibold text-emerald-400 mt-0.5">¡Ahorras $14.550!</p>
+                    </div>
+                  </div>
+                  <a :href="buildOfferUrl('plan-4', 'quarterly')"
+                    class="mt-4 block w-full rounded-full bg-white px-4 py-2.5 text-center text-xs font-black uppercase tracking-wider text-black shadow transition-all hover:bg-sand hover:scale-[1.02]">
+                    Contratar por $82.440 🔥
+                  </a>
                 </div>
 
-                <!-- Oferta 3: Plan Trimestral 8 clases -->
+                <!-- 3. Mensual 8 Clases -->
                 <div
-                  class="rounded-xl border border-olive/30 bg-olive p-3 text-crema shadow-md transition-all hover:scale-[1.01] sm:rounded-2xl sm:p-4">
-                  <div class="flex items-center justify-between">
-                    <span class="text-[9px] font-bold uppercase tracking-wider text-sand sm:text-[10px]">Plan Trimestral</span>
-                    <span
-                      class="rounded-md bg-terracota px-1.5 py-0.5 text-[9px] font-extrabold text-white shadow-sm sm:px-2 sm:text-[10px]">Oferta</span>
+                  class="relative flex flex-col justify-between rounded-2xl border border-white/15 bg-[#212426] p-4 text-crema shadow-lg transition-all hover:border-sand sm:p-5">
+                  <div class="absolute -right-2 -top-2 rounded-full bg-olive px-2.5 py-0.5 text-[9px] font-black uppercase text-white shadow">
+                    10% OFF
                   </div>
-                  <p class="mt-0.5 font-serif text-base font-bold text-crema sm:mt-1 sm:text-lg">8 Clases / mes</p>
-                  <p class="mt-1 font-serif text-xl font-extrabold text-sand sm:mt-2 sm:text-2xl">
-                    $137.990 <span class="text-xs font-normal text-crema/60 line-through">$153.990</span>
-                  </p>
+                  <div>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-sand">Plan Mensual</span>
+                    <h4 class="mt-1 font-serif text-lg font-bold text-white">Mensual 8 Clases</h4>
+                    <p class="text-[11px] text-crema/70">8 clases al mes · 2 veces por semana</p>
+
+                    <div class="mt-3.5 pt-3 border-t border-white/10">
+                      <div class="flex items-baseline justify-between">
+                        <span class="text-xs text-crema/50">Antes:</span>
+                        <span class="text-xs text-crema/50 line-through">$59.990</span>
+                      </div>
+                      <div class="flex items-baseline justify-between mt-1">
+                        <span class="text-xs font-semibold text-sand">Con descuento:</span>
+                        <span class="font-serif text-2xl font-bold text-sand">$53.990</span>
+                      </div>
+                      <p class="text-right text-[10px] font-semibold text-emerald-400 mt-0.5">¡Ahorras $6.000!</p>
+                    </div>
+                  </div>
+                  <a :href="buildOfferUrl('plan-8', 'monthly')"
+                    class="mt-4 block w-full rounded-full bg-white px-4 py-2.5 text-center text-xs font-black uppercase tracking-wider text-black shadow transition-all hover:bg-sand hover:scale-[1.02]">
+                    Contratar por $53.990 🔥
+                  </a>
                 </div>
 
-                <!-- Oferta 4: Plan Trimestral 12 clases -->
+                <!-- 4. Mensual 4 Clases -->
                 <div
-                  class="rounded-xl border border-olive/30 bg-olive p-3 text-crema shadow-md transition-all hover:scale-[1.01] sm:rounded-2xl sm:p-4">
-                  <div class="flex items-center justify-between">
-                    <span class="text-[9px] font-bold uppercase tracking-wider text-sand sm:text-[10px]">Plan Trimestral</span>
-                    <span
-                      class="rounded-md bg-terracota px-1.5 py-0.5 text-[9px] font-extrabold text-white shadow-sm sm:px-2 sm:text-[10px]">Oferta</span>
+                  class="relative flex flex-col justify-between rounded-2xl border border-white/15 bg-[#212426] p-4 text-crema shadow-lg transition-all hover:border-sand sm:p-5">
+                  <div class="absolute -right-2 -top-2 rounded-full bg-olive px-2.5 py-0.5 text-[9px] font-black uppercase text-white shadow">
+                    10% OFF
                   </div>
-                  <p class="mt-0.5 font-serif text-base font-bold text-crema sm:mt-1 sm:text-lg">12 Clases / mes</p>
-                  <p class="mt-1 font-serif text-xl font-extrabold text-sand sm:mt-2 sm:text-2xl">
-                    $197.990 <span class="text-xs font-normal text-crema/60 line-through">$215.990</span>
-                  </p>
+                  <div>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-sand">Plan Mensual</span>
+                    <h4 class="mt-1 font-serif text-lg font-bold text-white">Mensual 4 Clases</h4>
+                    <p class="text-[11px] text-crema/70">4 clases al mes · 1 vez por semana</p>
+
+                    <div class="mt-3.5 pt-3 border-t border-white/10">
+                      <div class="flex items-baseline justify-between">
+                        <span class="text-xs text-crema/50">Antes:</span>
+                        <span class="text-xs text-crema/50 line-through">$35.990</span>
+                      </div>
+                      <div class="flex items-baseline justify-between mt-1">
+                        <span class="text-xs font-semibold text-sand">Con descuento:</span>
+                        <span class="font-serif text-2xl font-bold text-sand">$32.390</span>
+                      </div>
+                      <p class="text-right text-[10px] font-semibold text-emerald-400 mt-0.5">¡Ahorras $3.600!</p>
+                    </div>
+                  </div>
+                  <a :href="buildOfferUrl('plan-4', 'monthly')"
+                    class="mt-4 block w-full rounded-full bg-white px-4 py-2.5 text-center text-xs font-black uppercase tracking-wider text-black shadow transition-all hover:bg-sand hover:scale-[1.02]">
+                    Contratar por $32.390 🔥
+                  </a>
                 </div>
               </div>
 
-              <!-- Botones de Acción -->
-              <div class="mt-4 flex flex-col gap-3 sm:mt-6 sm:flex-row">
-                <a href="#cyber" @click="openCyberModal = false"
-                  class="w-full rounded-full border border-forest/20 bg-forest px-5 py-2.5 text-center text-xs font-extrabold uppercase tracking-wider text-crema shadow-lg transition-all hover:bg-terracota hover:scale-105 sm:px-6 sm:py-3.5">
-                  Contrata tu plan 🔥
+              <!-- Footer informativo de urgencia -->
+              <div class="mt-5 pt-4 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-crema/60">
+                <span class="flex items-center gap-1.5">
+                  <span>🔒</span> Precios promocionales válidos hasta el 30/11 a las 23:59 hrs.
+                </span>
+                <a href="#black-friday" @click="openBfModal = false" class="text-sand underline hover:text-white font-semibold">
+                  Ver detalle en la página ↓
                 </a>
               </div>
             </div>
           </div>
-          {% endcomment %}
 
-          <!-- Modal Pop-up: Clases de Prueba y Sueltas (Mismas Dimensiones) -->
-          <div x-data="{ openSingleClassModal: true }" x-show="openSingleClassModal" x-cloak
+          <!-- Modal Pop-up: Clases de Prueba y Sueltas (Disponible opcionalmente) -->
+          <div x-data="{ openSingleClassModal: false }" x-show="openSingleClassModal" x-cloak
             class="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
             x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0 scale-95"
             x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition ease-in duration-200"
@@ -467,136 +542,160 @@
     </div>
   </section>
 
-  {% comment "CYBER CIMA SECCIÓN DE OFERTAS EXCLUSIVAS (Comentado para eventos futuros)" %}
-  <section id="cyber" class="bg-crema text-charcoal border-t border-forest/10 py-16 lg:py-24">
-    <div class="mx-auto max-w-7xl px-5 lg:px-8" x-data="{
+  <!-- BLACK FRIDAY CIMA PILATES SECCIÓN DE OFERTAS EXCLUSIVAS (27/11 al 30/11) -->
+  <section id="black-friday" class="bg-black text-crema border-t border-white/10 py-16 lg:py-24 relative overflow-hidden">
+    <div class="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-sand/10 blur-3xl pointer-events-none"></div>
+    <div class="absolute -left-24 -bottom-24 h-96 w-96 rounded-full bg-forest/20 blur-3xl pointer-events-none"></div>
+
+    <div class="mx-auto max-w-7xl px-5 lg:px-8 relative z-10" x-data="{
       guestBase: '{% url 'accounts:signup_student' %}',
       dashboardBase: '{% url 'core:dashboard_redirect' %}',
       buildOfferUrl(slug, period) {
-        const params = new URLSearchParams({ plan: slug, period: period, open_plan: '1' })
-        return {% if user.is_authenticated %}`${this.dashboardBase}?${params.toString()}`{% else %}`${this.guestBase}?${params.toString()}`{% endif %}
+        const params = new URLSearchParams({ plan: slug, period: period, open_plan: '1' });
+        return {% if user.is_authenticated %}`${this.dashboardBase}?${params.toString()}`{% else %}`${this.guestBase}?${params.toString()}`{% endif %};
       }
     }">
       <div class="text-center max-w-3xl mx-auto">
         <span
-          class="inline-flex items-center gap-2 rounded-full border border-forest/20 bg-forest px-5 py-2 text-xs font-extrabold uppercase tracking-widest text-crema shadow-sm">
-          <span>🔥</span> EDICIÓN ESPECIAL CYBER CIMA <span>🔥</span>
+          class="inline-flex items-center gap-2 rounded-full border border-sand/40 bg-sand/15 px-5 py-2 text-xs font-extrabold uppercase tracking-widest text-sand shadow-sm">
+          <span>🖤</span> BLACK FRIDAY CIMA.PILATES <span>🖤</span>
         </span>
-        <h2 class="mt-6 font-serif text-4xl font-light leading-tight sm:text-5xl text-forest">
-          Ofertas Increíbles por Tiempo Limitado
+        <h2 class="mt-6 font-serif text-4xl font-light leading-tight sm:text-5xl text-white">
+          Descuentos Especiales de Black Friday
         </h2>
         <div class="mt-3">
           <span
-            class="inline-block rounded-full bg-olive/15 px-4 py-1.5 text-xs font-semibold text-forest border border-olive/30">
-            📅 <strong>Del Sábado 03/10 (23:59 hrs) al Miércoles 07/10 (23:59 hrs)</strong>. Cupos limitados por bloque.
+            class="inline-block rounded-full bg-white/10 px-4 py-1.5 text-xs font-semibold text-sand border border-white/15">
+            📅 <strong>Válido desde el 27/11 hasta el 30/11 (23:59 hrs)</strong> · Cupos limitados por bloque
           </span>
         </div>
+        <p class="mt-4 text-sm text-crema/70 max-w-xl mx-auto">
+          Disfruta de la mejor experiencia de Pilates Reformer en Puente Alto con tarifas promocionales exclusivas.
+        </p>
       </div>
 
       <div class="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        <!-- 1. Plan Mensual 12 Clases -->
+        <!-- 1. Plan Trimestral 8 Clases (10% OFF) -->
         <article
-          class="flex flex-col justify-between rounded-[2rem] border border-olive/30 bg-olive p-7 text-crema shadow-lg transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl">
-          <div>
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold uppercase tracking-wider text-sand">Plan Mensual</span>
-              <span class="rounded-md bg-terracota px-3 py-1 text-[11px] font-extrabold text-white shadow-sm">Cyber
-                Offer</span>
-            </div>
-            <h3 class="mt-4 font-serif text-2xl font-bold text-crema">12 Clases al Mes</h3>
-            <p class="mt-1 text-xs text-crema/80">3 veces por semana · Horarios flexibles</p>
-            <div class="mt-6">
-              <p class="text-xs text-crema/60">Precio Cyber Especial:</p>
-              <p class="font-serif text-3xl font-bold text-sand mt-1">
-                $64.990 <span class="text-xs text-crema/60 font-normal line-through">$79.990</span>
-              </p>
-            </div>
+          class="flex flex-col justify-between rounded-[2rem] border border-sand/30 bg-[#161819] p-7 text-crema shadow-xl transition-all duration-300 hover:-translate-y-1.5 hover:border-sand relative overflow-hidden">
+          <div class="absolute right-0 top-0 bg-sand text-black text-[10px] font-black uppercase tracking-wider px-3.5 py-1 rounded-bl-xl shadow">
+            10% OFF
           </div>
-          <a :href="buildOfferUrl('plan-12', 'monthly')"
-            class="mt-8 rounded-full bg-forest px-5 py-3.5 text-center text-xs font-extrabold uppercase tracking-wider text-crema transition-all hover:bg-terracota shadow-md">
-            Contratar Oferta $64.990
-          </a>
-        </article>
-
-        <!-- 2. Plan Trimestral 8 Clases -->
-        <article
-          class="flex flex-col justify-between rounded-[2rem] border border-olive/30 bg-olive p-7 text-crema shadow-lg transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl">
           <div>
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold uppercase tracking-wider text-sand">Plan Trimestral</span>
-              <span class="rounded-md bg-terracota px-3 py-1 text-[11px] font-extrabold text-white shadow-sm">Cyber
-                Offer</span>
-            </div>
-            <h3 class="mt-4 font-serif text-2xl font-bold text-crema">8 Clases / Mes</h3>
-            <p class="mt-1 text-xs text-crema/80">2 veces por semana · Pago trimestral</p>
-            <div class="mt-6">
-              <p class="text-xs text-crema/60">Precio Cyber Trimestral:</p>
-              <p class="font-serif text-3xl font-bold text-sand mt-1">
-                $137.990 <span class="text-xs text-crema/60 font-normal line-through">$153.990</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-sand">Plan Trimestral</span>
+            <h3 class="mt-3 font-serif text-2xl font-bold text-white">Trimestral 8 Clases</h3>
+            <p class="mt-1 text-xs text-crema/70">8 clases / mes · 24 clases totales</p>
+
+            <div class="mt-6 pt-4 border-t border-white/10">
+              <p class="text-xs text-crema/50">Precio normal antes: <span class="line-through font-medium text-crema/40">$153.990</span></p>
+              <div class="mt-2">
+                <span class="text-xs uppercase tracking-wider text-sand font-bold block">Con descuento Black Friday:</span>
+                <p class="font-serif text-3xl font-extrabold text-sand mt-0.5">$138.590</p>
+              </div>
+              <p class="text-xs font-semibold text-emerald-400 mt-1.5 flex items-center gap-1">
+                <span>✓</span> Ahorro total: $15.400
               </p>
             </div>
           </div>
           <a :href="buildOfferUrl('plan-8', 'quarterly')"
-            class="mt-8 rounded-full bg-forest px-5 py-3.5 text-center text-xs font-extrabold uppercase tracking-wider text-crema transition-all hover:bg-terracota shadow-md">
-            Contratar Oferta $137.990
+            class="mt-8 rounded-full bg-sand px-5 py-3.5 text-center text-xs font-black uppercase tracking-wider text-black transition-all hover:bg-white shadow-lg">
+            Asegurar Plan $138.590 🔥
           </a>
         </article>
 
-        <!-- 3. Plan Trimestral 12 Clases -->
+        <!-- 2. Plan Trimestral 4 Clases (15% OFF) -->
         <article
-          class="flex flex-col justify-between rounded-[2rem] border border-olive/30 bg-olive p-7 text-crema shadow-lg transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl">
+          class="flex flex-col justify-between rounded-[2rem] border border-white/15 bg-[#161819] p-7 text-crema shadow-xl transition-all duration-300 hover:-translate-y-1.5 hover:border-sand relative overflow-hidden">
+          <div class="absolute right-0 top-0 bg-terracota text-white text-[10px] font-black uppercase tracking-wider px-3.5 py-1 rounded-bl-xl shadow">
+            15% OFF
+          </div>
           <div>
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold uppercase tracking-wider text-sand">Plan Trimestral</span>
-              <span class="rounded-md bg-terracota px-3 py-1 text-[11px] font-extrabold text-white shadow-sm">Cyber
-                Offer</span>
-            </div>
-            <h3 class="mt-4 font-serif text-2xl font-bold text-crema">12 Clases / Mes</h3>
-            <p class="mt-1 text-xs text-crema/80">3 veces por semana · Pago trimestral</p>
-            <div class="mt-6">
-              <p class="text-xs text-crema/60">Precio Cyber Trimestral:</p>
-              <p class="font-serif text-3xl font-bold text-sand mt-1">
-                $197.990 <span class="text-xs text-crema/60 font-normal line-through">$215.990</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-sand">Plan Trimestral</span>
+            <h3 class="mt-3 font-serif text-2xl font-bold text-white">Trimestral 4 Clases</h3>
+            <p class="mt-1 text-xs text-crema/70">4 clases / mes · 12 clases totales</p>
+
+            <div class="mt-6 pt-4 border-t border-white/10">
+              <p class="text-xs text-crema/50">Precio normal antes: <span class="line-through font-medium text-crema/40">$96.990</span></p>
+              <div class="mt-2">
+                <span class="text-xs uppercase tracking-wider text-sand font-bold block">Con descuento Black Friday:</span>
+                <p class="font-serif text-3xl font-extrabold text-sand mt-0.5">$82.440</p>
+              </div>
+              <p class="text-xs font-semibold text-emerald-400 mt-1.5 flex items-center gap-1">
+                <span>✓</span> Ahorro total: $14.550
               </p>
             </div>
           </div>
-          <a :href="buildOfferUrl('plan-12', 'quarterly')"
-            class="mt-8 rounded-full bg-forest px-5 py-3.5 text-center text-xs font-extrabold uppercase tracking-wider text-crema transition-all hover:bg-terracota shadow-md">
-            Contratar Oferta $197.990
+          <a :href="buildOfferUrl('plan-4', 'quarterly')"
+            class="mt-8 rounded-full bg-white px-5 py-3.5 text-center text-xs font-black uppercase tracking-wider text-black transition-all hover:bg-sand shadow-lg">
+            Asegurar Plan $82.440 🔥
           </a>
         </article>
 
-        <!-- 4. Lanzamiento Especial: Plan AM (Destacado en Terracota) -->
+        <!-- 3. Plan Mensual 8 Clases (10% OFF) -->
         <article
-          class="flex flex-col justify-between rounded-[2rem] border border-terracota bg-terracota p-7 text-white shadow-lg transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl relative overflow-hidden">
-          <div
-            class="absolute right-0 top-0 bg-white text-terracota text-[10px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-bl-xl shadow">
-            ¡Nuevo!
+          class="flex flex-col justify-between rounded-[2rem] border border-white/15 bg-[#161819] p-7 text-crema shadow-xl transition-all duration-300 hover:-translate-y-1.5 hover:border-sand relative overflow-hidden">
+          <div class="absolute right-0 top-0 bg-olive text-white text-[10px] font-black uppercase tracking-wider px-3.5 py-1 rounded-bl-xl shadow">
+            10% OFF
           </div>
           <div>
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold uppercase tracking-wider text-white/90">Plan AM ☀️</span>
-              <span
-                class="rounded-full bg-white text-terracota px-3 py-1 text-[11px] font-extrabold shadow-sm">Lanzamiento</span>
-            </div>
-            <h3 class="mt-4 font-serif text-2xl font-bold text-white">Plan AM (4 Clases)</h3>
-            <p class="mt-1 text-xs text-white/90">1 Vez por Semana · Exclusivo Lun a Vie (07:10 a 12:00 hrs)</p>
-            <div class="mt-6">
-              <p class="text-xs text-white/70">Lanzamiento Exclusiva:</p>
-              <p class="font-serif text-3xl font-bold text-white mt-1">
-                $28.000 <span class="text-xs text-white/80 font-normal">/mes</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-sand">Plan Mensual</span>
+            <h3 class="mt-3 font-serif text-2xl font-bold text-white">Mensual 8 Clases</h3>
+            <p class="mt-1 text-xs text-crema/70">8 clases al mes · 2 veces por semana</p>
+
+            <div class="mt-6 pt-4 border-t border-white/10">
+              <p class="text-xs text-crema/50">Precio normal antes: <span class="line-through font-medium text-crema/40">$59.990</span></p>
+              <div class="mt-2">
+                <span class="text-xs uppercase tracking-wider text-sand font-bold block">Con descuento Black Friday:</span>
+                <p class="font-serif text-3xl font-extrabold text-sand mt-0.5">$53.990</p>
+              </div>
+              <p class="text-xs font-semibold text-emerald-400 mt-1.5 flex items-center gap-1">
+                <span>✓</span> Ahorro total: $6.000
               </p>
             </div>
           </div>
-          <a :href="buildOfferUrl('plan-am', 'monthly')"
-            class="mt-8 rounded-full bg-forest px-5 py-3.5 text-center text-xs font-extrabold uppercase tracking-wider text-crema transition-all hover:bg-olive shadow-md">
-            Contratar Plan AM $28.000
+          <a :href="buildOfferUrl('plan-8', 'monthly')"
+            class="mt-8 rounded-full bg-white px-5 py-3.5 text-center text-xs font-black uppercase tracking-wider text-black transition-all hover:bg-sand shadow-lg">
+            Asegurar Plan $53.990 🔥
+          </a>
+        </article>
+
+        <!-- 4. Plan Mensual 4 Clases (10% OFF) -->
+        <article
+          class="flex flex-col justify-between rounded-[2rem] border border-white/15 bg-[#161819] p-7 text-crema shadow-xl transition-all duration-300 hover:-translate-y-1.5 hover:border-sand relative overflow-hidden">
+          <div class="absolute right-0 top-0 bg-olive text-white text-[10px] font-black uppercase tracking-wider px-3.5 py-1 rounded-bl-xl shadow">
+            10% OFF
+          </div>
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-sand">Plan Mensual</span>
+            <h3 class="mt-3 font-serif text-2xl font-bold text-white">Mensual 4 Clases</h3>
+            <p class="mt-1 text-xs text-crema/70">4 clases al mes · 1 vez por semana</p>
+
+            <div class="mt-6 pt-4 border-t border-white/10">
+              <p class="text-xs text-crema/50">Precio normal antes: <span class="line-through font-medium text-crema/40">$35.990</span></p>
+              <div class="mt-2">
+                <span class="text-xs uppercase tracking-wider text-sand font-bold block">Con descuento Black Friday:</span>
+                <p class="font-serif text-3xl font-extrabold text-sand mt-0.5">$32.390</p>
+              </div>
+              <p class="text-xs font-semibold text-emerald-400 mt-1.5 flex items-center gap-1">
+                <span>✓</span> Ahorro total: $3.600
+              </p>
+            </div>
+          </div>
+          <a :href="buildOfferUrl('plan-4', 'monthly')"
+            class="mt-8 rounded-full bg-white px-5 py-3.5 text-center text-xs font-black uppercase tracking-wider text-black transition-all hover:bg-sand shadow-lg">
+            Asegurar Plan $32.390 🔥
           </a>
         </article>
       </div>
+
+      <div class="mt-12 text-center">
+        <button type="button" @click="window.dispatchEvent(new CustomEvent('open-bf-modal'))"
+          class="inline-flex items-center gap-2 rounded-full border border-sand/40 bg-sand/15 px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-sand hover:bg-sand hover:text-black transition-all">
+          <span>🖤</span> Abrir ventana resumen de descuentos Black Friday
+        </button>
+      </div>
     </div>
   </section>
-  {% endcomment %}
 
   <!-- 6. PLANES & PRICING -->
   <section id="planes" class="bg-sage text-charcoal border-t border-forest/5">
