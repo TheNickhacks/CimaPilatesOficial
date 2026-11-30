@@ -2,7 +2,62 @@
 {% block title %}Panel Alumna | Cima Pilates{% endblock %}
 {% block content %}
 <section class="mx-auto max-w-7xl px-5 py-12 lg:px-8"
-         x-data="{ openPlanModal: {{ open_plan_modal|yesno:'true,false' }}, selectedPlan: '{{ selected_plan.slug|default:'' }}', selectedPeriod: '{{ selected_period }}', metodoPago: 'transferencia', cuponPlan: '{{ plan_request_form.codigo_cupon.value|default:'' }}', submitting: false }">
+         x-data="{
+           openPlanModal: {{ open_plan_modal|yesno:'true,false' }},
+           selectedPlan: '{{ selected_plan.slug|default:'' }}',
+           selectedPeriod: '{{ selected_period }}',
+           metodoPago: 'transferencia',
+           tieneCupon: {{ plan_request_form.codigo_cupon.value|yesno:'true,false' }},
+           cuponPlan: '{{ plan_request_form.codigo_cupon.value|default:'' }}',
+           cuponValidado: false,
+           cuponValidando: false,
+           cuponMensaje: '',
+           cuponError: '',
+           submitting: false,
+           async validarCupon() {
+             const code = (this.cuponPlan || '').trim().toUpperCase();
+             if (!code) {
+               this.cuponError = 'Por favor ingresa un código de cupón.';
+               this.cuponMensaje = '';
+               this.cuponValidado = false;
+               return;
+             }
+             this.cuponValidando = true;
+             this.cuponError = '';
+             this.cuponMensaje = '';
+             try {
+               const resp = await fetch(`/api/validar-cupon-plan/?codigo=${encodeURIComponent(code)}`);
+               const data = await resp.json();
+               if (data.valid) {
+                 this.cuponValidado = true;
+                 this.cuponMensaje = data.message || 'Cupón válido';
+                 this.cuponError = '';
+                 this.metodoPago = 'transferencia';
+               } else {
+                 this.cuponValidado = false;
+                 this.cuponError = data.error || 'Cupón no válido';
+                 this.cuponMensaje = '';
+               }
+             } catch (e) {
+               this.cuponValidado = false;
+               this.cuponError = 'Error al validar el cupón. Intenta nuevamente.';
+             } finally {
+               this.cuponValidando = false;
+             }
+           },
+           resetCupon() {
+             this.cuponPlan = '';
+             this.cuponValidado = false;
+             this.cuponError = '';
+             this.cuponMensaje = '';
+           },
+           init() {
+             if (this.cuponPlan && this.cuponPlan.trim().length > 0) {
+               this.tieneCupon = true;
+               this.validarCupon();
+             }
+           }
+         }">
   <div class="rounded-[2rem] bg-olive p-8 text-ivory md:p-10">
     <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
       <div class="flex items-center gap-4">
@@ -260,7 +315,7 @@
           <div x-show="selectedPlan === '{{ plan.slug }}'" x-cloak class="rounded-[1.5rem] border border-olive/12 bg-olive/5 p-5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Plan seleccionado</p>
-              <template x-if="cuponPlan.trim().length > 0">
+              <template x-if="cuponValidado">
                 <span class="rounded-full bg-olive px-3 py-1 text-[11px] font-semibold text-ivory">
                   10% OFF Recalculado (Cupón <span x-text="cuponPlan.trim().toUpperCase()"></span>)
                 </span>
@@ -272,10 +327,10 @@
               <div class="rounded-2xl bg-card px-4 py-3 text-sm border transition"
                    :class="selectedPeriod === 'monthly' ? 'border-olive ring-2 ring-olive/15' : 'border-transparent'">
                 <p class="text-xs uppercase tracking-luxe text-olive-gold">Mensual</p>
-                <template x-if="cuponPlan.trim().length === 0">
+                <template x-if="!cuponValidado">
                   <p class="mt-1 font-semibold text-charcoal">${{ plan.precio_mensual }}</p>
                 </template>
-                <template x-if="cuponPlan.trim().length > 0">
+                <template x-if="cuponValidado">
                   <div class="mt-1">
                     <span class="text-xs line-through text-charcoal/45">${{ plan.precio_mensual }}</span>
                     <p class="font-bold text-olive text-base" x-text="'$' + Math.round({{ plan.precio_mensual }} * 0.9).toLocaleString('es-CL')"></p>
@@ -285,10 +340,10 @@
               <div class="rounded-2xl bg-card px-4 py-3 text-sm border transition"
                    :class="selectedPeriod === 'quarterly' ? 'border-olive ring-2 ring-olive/15' : 'border-transparent'">
                 <p class="text-xs uppercase tracking-luxe text-olive-gold">Trimestral</p>
-                <template x-if="cuponPlan.trim().length === 0">
+                <template x-if="!cuponValidado">
                   <p class="mt-1 font-semibold text-charcoal">${{ plan.precio_trimestral }}</p>
                 </template>
-                <template x-if="cuponPlan.trim().length > 0">
+                <template x-if="cuponValidado">
                   <div class="mt-1">
                     <span class="text-xs line-through text-charcoal/45">${{ plan.precio_trimestral }}</span>
                     <p class="font-bold text-olive text-base" x-text="'$' + Math.round({{ plan.precio_trimestral }} * 0.9).toLocaleString('es-CL')"></p>
@@ -298,10 +353,10 @@
               <div class="rounded-2xl bg-card px-4 py-3 text-sm border transition"
                    :class="selectedPeriod === 'semester' ? 'border-olive ring-2 ring-olive/15' : 'border-transparent'">
                 <p class="text-xs uppercase tracking-luxe text-olive-gold">Semestral</p>
-                <template x-if="cuponPlan.trim().length === 0">
+                <template x-if="!cuponValidado">
                   <p class="mt-1 font-semibold text-charcoal">${{ plan.precio_semestral }}</p>
                 </template>
-                <template x-if="cuponPlan.trim().length > 0">
+                <template x-if="cuponValidado">
                   <div class="mt-1">
                     <span class="text-xs line-through text-charcoal/45">${{ plan.precio_semestral }}</span>
                     <p class="font-bold text-olive text-base" x-text="'$' + Math.round({{ plan.precio_semestral }} * 0.9).toLocaleString('es-CL')"></p>
@@ -321,7 +376,7 @@
         </div>
       {% endif %}
 
-      <form method="post" enctype="multipart/form-data" @submit="submitting = true" class="mt-6 grid gap-5">
+      <form method="post" enctype="multipart/form-data" @submit="if (tieneCupon && cuponPlan.trim().length > 0 && !cuponValidado) { $event.preventDefault(); validarCupon(); return; } submitting = true" class="mt-6 grid gap-5">
         {% csrf_token %}
         <input type="hidden" name="plan_slug" :value="selectedPlan">
 
@@ -341,10 +396,10 @@
           <label for="{{ plan_request_form.metodo_pago.id_for_label }}" class="text-sm font-medium text-charcoal">{{ plan_request_form.metodo_pago.label }}</label>
           <select id="{{ plan_request_form.metodo_pago.id_for_label }}" name="metodo_pago" x-model="metodoPago" class="mt-2 block w-full rounded-2xl border border-olive/15 bg-ivory px-4 py-3 text-sm text-charcoal outline-none transition focus:border-olive focus:ring-2 focus:ring-olive/10">
             {% for value, label in plan_request_form.fields.metodo_pago.choices %}
-              <option value="{{ value }}" :disabled="cuponPlan.trim().length > 0 && '{{ value }}' === 'link_pago'">{{ label }}</option>
+              <option value="{{ value }}" :disabled="cuponValidado && '{{ value }}' === 'link_pago'">{{ label }}</option>
             {% endfor %}
           </select>
-          <p x-show="cuponPlan.trim().length > 0" x-cloak class="mt-1.5 text-xs font-medium text-olive">
+          <p x-show="cuponValidado" x-cloak class="mt-1.5 text-xs font-medium text-olive">
             * Al utilizar un código promocional de descuento, el pago se realiza exclusivamente por transferencia bancaria (pago por SumUp inhabilitado).
           </p>
           {% for error in plan_request_form.metodo_pago.errors %}
@@ -353,48 +408,102 @@
         </div>
 
         <div class="rounded-[1.5rem] border border-olive/15 bg-olive/5 p-5">
-          <label for="{{ plan_request_form.codigo_cupon.id_for_label }}" class="text-sm font-semibold text-olive">
-            ¿Tienes un Cupón Style.plus x Cima.Pilates 💅 (10% OFF)?
-          </label>
-          <p class="mt-1 text-xs text-charcoal/70">Si recibiste tu código de beneficio <strong>Style.plus x Cima.Pilates</strong>, ingrésalo aquí para aplicar un 10% de descuento único en tu plan:</p>
-          <input type="text"
-                 id="{{ plan_request_form.codigo_cupon.id_for_label }}"
-                 name="codigo_cupon"
-                 x-model="cuponPlan"
-                 @input="if (cuponPlan.trim().length > 0) { metodoPago = 'transferencia'; }"
-                 placeholder="Ej: VN-XXXX-XXXX"
-                 autocomplete="off"
-                 class="mt-2 block w-full rounded-2xl border border-olive/15 bg-ivory px-4 py-3 text-sm text-charcoal uppercase outline-none transition focus:border-olive focus:ring-2 focus:ring-olive/10" />
-          {% for error in plan_request_form.codigo_cupon.errors %}
-            <p class="mt-1.5 text-xs font-semibold text-red-600">{{ error }}</p>
-          {% endfor %}
-          <template x-if="cuponPlan.trim().length > 0">
-            <div class="mt-3 rounded-2xl bg-card p-4 text-xs text-charcoal/85 border border-olive/20 shadow-sm">
-              {% for plan in plans %}
-                <div x-show="selectedPlan === '{{ plan.slug }}'">
-                  <p class="font-semibold text-olive text-sm">Desglose de recálculo con 10% de descuento ({{ plan.nombre }}):</p>
-                  <div x-show="selectedPeriod === 'monthly'" class="mt-2.5 space-y-1.5 border-t border-olive/10 pt-2.5">
-                    <div class="flex justify-between"><span>Valor normal (Mensual):</span> <span class="line-through text-charcoal/50" x-text="'$' + ({{ plan.precio_mensual }}).toLocaleString('es-CL')"></span></div>
-                    <div class="flex justify-between text-olive"><span>Descuento Cupón (10%):</span> <span x-text="'-$' + Math.round({{ plan.precio_mensual }} * 0.1).toLocaleString('es-CL')"></span></div>
-                    <div class="flex justify-between text-sm font-bold text-charcoal border-t border-olive/10 pt-1.5"><span>Total a transferir:</span> <span class="text-olive" x-text="'$' + Math.round({{ plan.precio_mensual }} * 0.9).toLocaleString('es-CL')"></span></div>
-                  </div>
-                  <div x-show="selectedPeriod === 'quarterly'" class="mt-2.5 space-y-1.5 border-t border-olive/10 pt-2.5">
-                    <div class="flex justify-between"><span>Valor normal (Trimestral):</span> <span class="line-through text-charcoal/50" x-text="'$' + ({{ plan.precio_trimestral }}).toLocaleString('es-CL')"></span></div>
-                    <div class="flex justify-between text-olive"><span>Descuento Cupón (10%):</span> <span x-text="'-$' + Math.round({{ plan.precio_trimestral }} * 0.1).toLocaleString('es-CL')"></span></div>
-                    <div class="flex justify-between text-sm font-bold text-charcoal border-t border-olive/10 pt-1.5"><span>Total a transferir:</span> <span class="text-olive" x-text="'$' + Math.round({{ plan.precio_trimestral }} * 0.9).toLocaleString('es-CL')"></span></div>
-                  </div>
-                  <div x-show="selectedPeriod === 'semester'" class="mt-2.5 space-y-1.5 border-t border-olive/10 pt-2.5">
-                    <div class="flex justify-between"><span>Valor normal (Semestral):</span> <span class="line-through text-charcoal/50" x-text="'$' + ({{ plan.precio_semestral }}).toLocaleString('es-CL')"></span></div>
-                    <div class="flex justify-between text-olive"><span>Descuento Cupón (10%):</span> <span x-text="'-$' + Math.round({{ plan.precio_semestral }} * 0.1).toLocaleString('es-CL')"></span></div>
-                    <div class="flex justify-between text-sm font-bold text-charcoal border-t border-olive/10 pt-1.5"><span>Total a transferir:</span> <span class="text-olive" x-text="'$' + Math.round({{ plan.precio_semestral }} * 0.9).toLocaleString('es-CL')"></span></div>
-                  </div>
-                </div>
-              {% endfor %}
+          <div class="flex items-center justify-between">
+            <label class="flex items-center gap-3 cursor-pointer select-none">
+              <input type="checkbox"
+                     x-model="tieneCupon"
+                     @change="if (!tieneCupon) { resetCupon(); }"
+                     class="h-4 w-4 rounded border-olive/30 text-olive focus:ring-olive accent-olive" />
+              <span class="text-sm font-semibold text-olive">Tengo un cupón</span>
+            </label>
+            <template x-if="cuponValidado">
+              <span class="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                <svg class="h-3.5 w-3.5 text-emerald-600" viewBox="0 0 20 20" fill="currentColor">
+                  <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                </svg>
+                Cupón aplicado (-10%)
+              </span>
+            </template>
+          </div>
+
+          <div x-show="tieneCupon" x-cloak class="mt-4 border-t border-olive/10 pt-4">
+            <label for="{{ plan_request_form.codigo_cupon.id_for_label }}" class="block text-xs font-medium text-charcoal/80">
+              Ingresa tu código de descuento Cima.Pilates:
+            </label>
+            <div class="mt-2 flex gap-2">
+              <input type="text"
+                     id="{{ plan_request_form.codigo_cupon.id_for_label }}"
+                     name="codigo_cupon"
+                     x-model="cuponPlan"
+                     @input="cuponValidado = false; cuponMensaje = ''; cuponError = '';"
+                     @keydown.enter.prevent="validarCupon()"
+                     placeholder="Ej: VN-XXXX-XXXX"
+                     autocomplete="off"
+                     class="block w-full rounded-2xl border border-olive/15 bg-ivory px-4 py-3 text-sm text-charcoal uppercase outline-none transition focus:border-olive focus:ring-2 focus:ring-olive/10" />
+              <button type="button"
+                      @click="validarCupon()"
+                      :disabled="cuponValidando || !cuponPlan.trim()"
+                      class="shrink-0 rounded-2xl bg-olive px-5 py-3 text-sm font-semibold text-ivory transition hover:bg-olive/90 disabled:opacity-50 disabled:cursor-not-allowed">
+                <span x-show="!cuponValidando">Validar</span>
+                <span x-show="cuponValidando" x-cloak class="inline-flex items-center gap-1.5">
+                  <svg class="h-4 w-4 animate-spin text-current" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                  </svg>
+                  Validando...
+                </span>
+              </button>
             </div>
-          </template>
+
+            <!-- Feedback de éxito -->
+            <div x-show="cuponValidado && cuponMensaje" x-cloak class="mt-2.5 flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2 text-xs font-semibold text-emerald-800">
+              <svg class="h-4 w-4 shrink-0 text-emerald-600" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+              </svg>
+              <span x-text="cuponMensaje"></span>
+            </div>
+
+            <!-- Feedback de error -->
+            <div x-show="cuponError" x-cloak class="mt-2.5 flex items-start gap-2 rounded-xl bg-red-50 border border-red-200 px-3.5 py-2 text-xs font-semibold text-red-700">
+              <svg class="h-4 w-4 shrink-0 text-red-500 mt-0.5" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" />
+              </svg>
+              <span x-text="cuponError"></span>
+            </div>
+
+            {% for error in plan_request_form.codigo_cupon.errors %}
+              <p class="mt-1.5 text-xs font-semibold text-red-600">{{ error }}</p>
+            {% endfor %}
+
+            <!-- Desglose de recálculo solo si cuponValidado es true -->
+            <template x-if="cuponValidado">
+              <div class="mt-3.5 rounded-2xl bg-card p-4 text-xs text-charcoal/85 border border-olive/20 shadow-sm">
+                {% for plan in plans %}
+                  <div x-show="selectedPlan === '{{ plan.slug }}'">
+                    <p class="font-semibold text-olive text-sm">Desglose de recálculo con 10% de descuento ({{ plan.nombre }}):</p>
+                    <div x-show="selectedPeriod === 'monthly'" class="mt-2.5 space-y-1.5 border-t border-olive/10 pt-2.5">
+                      <div class="flex justify-between"><span>Valor normal (Mensual):</span> <span class="line-through text-charcoal/50" x-text="'$' + ({{ plan.precio_mensual }}).toLocaleString('es-CL')"></span></div>
+                      <div class="flex justify-between text-olive"><span>Descuento Cupón (10%):</span> <span x-text="'-$' + Math.round({{ plan.precio_mensual }} * 0.1).toLocaleString('es-CL')"></span></div>
+                      <div class="flex justify-between text-sm font-bold text-charcoal border-t border-olive/10 pt-1.5"><span>Total a transferir:</span> <span class="text-olive" x-text="'$' + Math.round({{ plan.precio_mensual }} * 0.9).toLocaleString('es-CL')"></span></div>
+                    </div>
+                    <div x-show="selectedPeriod === 'quarterly'" class="mt-2.5 space-y-1.5 border-t border-olive/10 pt-2.5">
+                      <div class="flex justify-between"><span>Valor normal (Trimestral):</span> <span class="line-through text-charcoal/50" x-text="'$' + ({{ plan.precio_trimestral }}).toLocaleString('es-CL')"></span></div>
+                      <div class="flex justify-between text-olive"><span>Descuento Cupón (10%):</span> <span x-text="'-$' + Math.round({{ plan.precio_trimestral }} * 0.1).toLocaleString('es-CL')"></span></div>
+                      <div class="flex justify-between text-sm font-bold text-charcoal border-t border-olive/10 pt-1.5"><span>Total a transferir:</span> <span class="text-olive" x-text="'$' + Math.round({{ plan.precio_trimestral }} * 0.9).toLocaleString('es-CL')"></span></div>
+                    </div>
+                    <div x-show="selectedPeriod === 'semester'" class="mt-2.5 space-y-1.5 border-t border-olive/10 pt-2.5">
+                      <div class="flex justify-between"><span>Valor normal (Semestral):</span> <span class="line-through text-charcoal/50" x-text="'$' + ({{ plan.precio_semestral }}).toLocaleString('es-CL')"></span></div>
+                      <div class="flex justify-between text-olive"><span>Descuento Cupón (10%):</span> <span x-text="'-$' + Math.round({{ plan.precio_semestral }} * 0.1).toLocaleString('es-CL')"></span></div>
+                      <div class="flex justify-between text-sm font-bold text-charcoal border-t border-olive/10 pt-1.5"><span>Total a transferir:</span> <span class="text-olive" x-text="'$' + Math.round({{ plan.precio_semestral }} * 0.9).toLocaleString('es-CL')"></span></div>
+                    </div>
+                  </div>
+                {% endfor %}
+              </div>
+            </template>
+          </div>
         </div>
 
-        <div x-show="metodoPago === 'link_pago' && cuponPlan.trim().length === 0" x-cloak class="rounded-[1.5rem] border border-olive/12 bg-olive/5 p-5">
+        <div x-show="metodoPago === 'link_pago' && !cuponValidado" x-cloak class="rounded-[1.5rem] border border-olive/12 bg-olive/5 p-5">
           <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Link de Pago (SumUp)</p>
           <p class="mt-2 text-sm text-charcoal/70">Haz clic en el enlace para pagar de forma segura antes o después de enviar tu solicitud:</p>
           {% for plan in plans %}

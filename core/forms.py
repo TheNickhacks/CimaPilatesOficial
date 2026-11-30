@@ -293,6 +293,11 @@ class PlanRequestForm(forms.Form):
 		code = (self.cleaned_data.get("codigo_cupon") or "").strip().upper()
 		if not code:
 			return ""
+		if code.startswith("SP-") or StudentPartnerCoupon.objects.filter(code__iexact=code).exists():
+			raise forms.ValidationError("Este descuento corresponde para ser utilizado en Style.Plus.")
+		coupon_free = BenefitCoupon.objects.filter(code__iexact=code, coupon_type=BenefitCouponType.FREE_TRIAL).first()
+		if coupon_free:
+			raise forms.ValidationError("Este cupón corresponde a una Primera Clase Gratis en Cima Pilates (no es aplicable para la compra de planes).")
 		coupon = BenefitCoupon.objects.filter(
 			code__iexact=code,
 			coupon_type=BenefitCouponType.DISCOUNT_10,
@@ -499,6 +504,11 @@ class SingleClassPublicBookingForm(forms.Form):
 		code = (self.cleaned_data.get("codigo_cupon") or "").strip().upper()
 		if not code:
 			return ""
+		if code.startswith("SP-") or StudentPartnerCoupon.objects.filter(code__iexact=code).exists():
+			raise forms.ValidationError("Este descuento corresponde para ser utilizado en Style.Plus.")
+		coupon_plan = BenefitCoupon.objects.filter(code__iexact=code, coupon_type=BenefitCouponType.DISCOUNT_10).first()
+		if coupon_plan:
+			raise forms.ValidationError("Este cupón corresponde a un 10% de descuento en planes en Cima Pilates (no aplica a clases sueltas de prueba).")
 		coupon = BenefitCoupon.objects.filter(
 			code__iexact=code,
 			coupon_type=BenefitCouponType.FREE_TRIAL,

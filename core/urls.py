@@ -24,5 +24,6 @@ urlpatterns = [
     path("email-preview/confirmado/", views.email_preview_confirmed, name="email_preview_confirmed"),
     path("email-preview/beneficio/", views.email_preview_benefit_coupon, name="email_preview_benefit_coupon"),
     path("email-preview/beneficio-alumna/", views.email_preview_student_styleplus, name="email_preview_student_styleplus"),
+    path("api/validar-cupon-plan/", views.validate_plan_coupon_api, name="validate_plan_coupon_api"),
     path("dev-switch/", views.dev_switch_user, name="dev_switch_user"),
 ]

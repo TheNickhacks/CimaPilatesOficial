@@ -1,19 +1,28 @@
 Hola {{ full_name }},
 
-Nuevo beneficio exclusivo para nuestras alumnas: Style.plus x Cima.Pilates 💅
+ALIANZA EXCLUSIVA: Style.plus 💅 x Cima.Pilates
 
-En Cima.Pilates tenemos una nueva alianza con Style.plus. Por contar con tu plan vigente, tienes un 10% de descuento en cualquiera de los servicios de Style.plus.
+Por ser alumna con plan vigente en Cima.Pilates, cuentas con un 10% de descuento de regalo para cualquiera de los servicios de belleza, manicure y estética en el salón Style.plus.
 
-Tu código único personal: {{ coupon_code }}
-Correo asociado para validación: {{ student_email }}
+--------------------------------------------------
+📍 ¿DÓNDE SE UTILIZA ESTE DESCUENTO?
+EXCLUSIVAMENTE EN EL SALÓN STYLE.PLUS
+(Este código no aplica para compras de planes ni reservas en Cima Pilates).
+--------------------------------------------------
 
-Cómo canjear tu descuento:
-1. Agenda tu hora con Style.plus directamente por Instagram o por WhatsApp con el salón.
-2. Envía una captura de pantalla de este correo enviado desde Cima.Pilates (donde se visualice tu correo {{ student_email }} y tu código {{ coupon_code }}).
-3. En Style.plus validarán tu correo y código para aplicar tu 10% de descuento.
+¿CÓMO USAR TU BENEFICIO? (PASO A PASO):
+1. Agenda tu cita en Style.plus: Escribe directamente por Instagram (@style.plus._) o por su WhatsApp para reservar el servicio que desees.
+2. Presenta tu cupón: Muestra una captura de pantalla de este correo donde sea visible tu código de descuento y tu correo registrado ({{ student_email }}).
+3. Disfruta tu 10% OFF: En Style.plus verificarán tu código y aplicarán tu 10% de descuento en el total de tu atención.
 
 Instagram de Style.plus: {{ instagram_url }}
 
-* Este beneficio es personal e intransferible, válido por un único uso.
-Si tienes dudas, escríbenos a {{ reply_to_email }}.
+==================================================
+TU CÓDIGO DE DESCUENTO PARA STYLE.PLUS:
+{{ coupon_code }}
+Correo asociado: {{ student_email }}
+* Válido exclusivamente en servicios de Style.plus.
+==================================================
 
+* Beneficio personal e intransferible, válido por un único uso en Style.plus.
+Si tienes cualquier consulta, escríbenos a {{ reply_to_email }}.

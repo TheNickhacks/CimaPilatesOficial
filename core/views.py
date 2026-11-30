@@ -9,7 +9,7 @@ from django.db import IntegrityError, models, transaction
 from django.contrib.auth.decorators import login_required
 from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 from django.core.cache import cache
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -3838,7 +3838,7 @@ def admin_confirm_single_class_payment(request):
 def serve_media(request, path):
 	import os
 	from django.conf import settings
-	from django.http import Http404, HttpResponse
+	from django.http import Http404, HttpResponse, JsonResponse
 	from django.views.static import serve
 
 	full_path = os.path.join(settings.MEDIA_ROOT, path)
@@ -4214,6 +4214,70 @@ def dev_switch_user(request):
 			return redirect("core:student_dashboard")
 		return redirect("core:teacher_dashboard")
 	return redirect("core:home")
+
+
+def validate_plan_coupon_api(request):
+	code = (request.GET.get("codigo") or request.POST.get("codigo") or "").strip().upper()
+	if not code:
+		return JsonResponse({"valid": False, "error": "Por favor ingresa un código de cupón."})
+
+	# 1. Cupones de Style.plus (entregados a alumnas para canjear en Style.plus)
+	if code.startswith("SP-") or StudentPartnerCoupon.objects.filter(code__iexact=code).exists():
+		return JsonResponse({
+			"valid": False,
+			"error": "Este descuento corresponde para ser utilizado en Style.Plus.",
+		})
+
+	# 2. Cupones de Primera Clase Gratis (solo aplican a agenda de clase suelta)
+	free_trial_coupon = BenefitCoupon.objects.filter(
+		code__iexact=code,
+		coupon_type=BenefitCouponType.FREE_TRIAL,
+	).first()
+	if free_trial_coupon:
+		return JsonResponse({
+			"valid": False,
+			"error": "Este cupón corresponde a una Primera Clase Gratis en Cima Pilates (no es aplicable para la compra de planes).",
+		})
+
+	# 3. Cupones de 10% de descuento en planes
+	coupon = BenefitCoupon.objects.filter(
+		code__iexact=code,
+		coupon_type=BenefitCouponType.DISCOUNT_10,
+	).first()
+
+	if not coupon:
+		return JsonResponse({
+			"valid": False,
+			"error": "El código de cupón ingresado no es válido o no existe.",
+		})
+
+	if not coupon.is_active:
+		return JsonResponse({
+			"valid": False,
+			"error": "Este código de cupón ya fue utilizado y no se encuentra disponible.",
+		})
+
+	# 4. Validar si la persona ya usó un cupón de descuento en planes
+	user = getattr(request, "user", None)
+	if user and user.is_authenticated:
+		if has_used_coupon_of_type(
+			BenefitCouponType.DISCOUNT_10,
+			email=getattr(user, "email", None),
+			rut=getattr(user, "rut", None),
+			user=user,
+		):
+			return JsonResponse({
+				"valid": False,
+				"error": "Ya has utilizado un cupón de 10% de descuento anteriormente. Solo se permite 1 cupón de descuento por persona.",
+			})
+
+	return JsonResponse({
+		"valid": True,
+		"message": "Cupón válido",
+		"code": coupon.code,
+		"discount_percentage": 10,
+	})
+
 
 
 

@@ -1,25 +1,30 @@
 Hola {{ full_name }},
 
-Tienes un beneficio exclusivo gracias a Style.plus x Cima.Pilates 💅
+ALIANZA: Style.plus 💅 x Cima.Pilates
 
-Beneficio Style.plus x Cima.Pilates: {{ benefit_title }}
-Tu código único de cupón: {{ coupon_code }}
+Gracias a tu visita en Style.plus, junto a Cima.Pilates te regalamos este beneficio exclusivo: {{ benefit_title }}.
 
-{% if is_free_trial %}Cómo canjear tu clase de prueba:
-1. Ingresa a la agenda de Clase de Prueba en Cima Pilates: {{ action_url }}
-2. Selecciona el bloque horario de tu preferencia (horario AM de lunes a viernes o sábados).
-3. En el formulario de reserva, ingresa tu código único ({{ coupon_code }}) en la sección "Cupón de Beneficio".
-4. ¡Listo! Tu primera clase quedará agendada de forma 100% gratuita (sin necesidad de subir comprobante de pago).{% else %}Cómo canjear tu descuento:
-1. Crea tu cuenta o inicia sesión en Cima Pilates: {{ site_url }}
-2. En tu Panel de Alumna, elige el plan que quieras contratar (Mensual, Trimestral o Semestral).
-3. En el formulario de solicitud de plan, ingresa tu código único ({{ coupon_code }}) en el campo "Código de cupón de descuento".
-4. Realiza la transferencia bancaria por el monto con el 10% de descuento aplicado y envía tu solicitud.{% endif %}
+--------------------------------------------------
+📍 ¿DÓNDE SE UTILIZA ESTE BENEFICIO?
+EXCLUSIVAMENTE EN CIMA.PILATES (cimapilates.cl)
+(Este código no aplica para servicios en Style.plus).
+--------------------------------------------------
 
-Importante: Este código es de uso único e intransferible.
+{% if is_free_trial %}¿CÓMO CANJEAR TU CLASE DE PRUEBA? (PASO A PASO):
+1. Ingresa a la agenda de Cima Pilates: {{ action_url }}
+2. Elige tu horario: Revisa los cupos disponibles y elige el que más te acomode.
+3. Ingresa tu código: En el formulario de reserva, escribe tu cupón en "Cupón de Beneficio" y el valor quedará en $0 sin requerir comprobante de pago.{% else %}¿CÓMO CANJEAR TU 10% DE DESCUENTO? (PASO A PASO):
+1. Ingresa a Cima Pilates: Entra a {{ site_url }} e inicia sesión o regístrate para acceder a tu Panel de Alumna.
+2. Selecciona tu plan: Elige el plan que desees contratar (Mensual, Trimestral o Semestral).
+3. Marca "Tengo un cupón" y valídalo: En la pantalla de pago, activa la casilla "Tengo un cupón", escribe tu código y haz clic en "Validar". Verás el mensaje "Cupón válido" y el 10% de descuento recalculado para transferir.{% endif %}
 
-Si tienes alguna duda, escríbenos a {{ reply_to_email }}.
+==================================================
+TU CÓDIGO DE BENEFICIO PARA CIMA.PILATES:
+{{ coupon_code }}
+Beneficio: {{ benefit_title }}
+* Válido exclusivamente en Cima Pilates (cimapilates.cl).
+==================================================
 
-Te esperamos en Cima Pilates
-Av. Concha y Toro 3346, Local 41 (4to Piso), Puente Alto
-{{ site_url }}
-
+* Código único y de uso personal, válido por un solo uso en Cima Pilates.
+Dirección: Av. Concha y Toro 3346, Local 41 (4to Piso), Puente Alto.
+Si tienes cualquier consulta, escríbenos a {{ reply_to_email }}.

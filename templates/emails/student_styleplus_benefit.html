@@ -1,41 +1,81 @@
-<html>
-
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Beneficio Style.plus x Cima.Pilates</title>
+</head>
 <body style="margin:0;padding:0;background:#ebe9d8;font-family:Arial,sans-serif;color:#212426;">
   <div style="max-width:640px;margin:0 auto;padding:32px 20px;">
+    
+    <!-- Encabezado / Presentación -->
     <div style="background:#51604d;color:#f4f3e6;border-radius:28px;padding:32px;">
-      <p style="margin:0;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#edefab;">Style.plus x Cima.Pilates 💅</p>
-      <h1 style="margin:16px 0 0;font-size:28px;font-weight:400;">Nuevo beneficio para nuestras alumnas</h1>
-      <p style="margin:16px 0 0;line-height:1.7;">
-        Hola <strong>{{ full_name }}</strong>, en <strong>Cima.Pilates</strong> tenemos una nueva alianza con el estudio <strong>Style.plus</strong> pensada especialmente para ti por ser parte de nuestras alumnas con plan vigente.
+      <p style="margin:0;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#edefab;font-weight:bold;">Alianza Exclusiva · Style.plus 💅 x Cima.Pilates</p>
+      <h1 style="margin:16px 0 0;font-size:28px;font-weight:400;line-height:1.2;">10% de Descuento en Salón Style.plus</h1>
+      <p style="margin:16px 0 0;line-height:1.7;font-size:15px;">
+        Hola <strong>{{ full_name }}</strong>, por ser alumna con plan vigente en <strong>Cima.Pilates</strong> queremos regalonearte con un beneficio exclusivo gracias a nuestra alianza con el estudio de belleza <strong>Style.plus</strong>.
       </p>
-      <p style="margin:12px 0 0;line-height:1.7;">
-        Cuentas con un <strong>10% de descuento en cualquiera de los servicios de Style.plus</strong> utilizando tu código único personal:
+      <p style="margin:10px 0 0;line-height:1.7;font-size:15px;">
+        Cuentas con un <strong>10% de descuento</strong> aplicable a cualquier servicio de manicure, pedicure, pestañas, cejas y estética.
       </p>
-      <div style="margin:24px 0 8px;background:#3F5132;border:2px dashed #edefab;border-radius:20px;padding:20px;text-align:center;">
-        <p style="margin:0;font-size:12px;text-transform:uppercase;letter-spacing:1.5px;color:#edefab;">10% de Descuento en todos los servicios de Style.plus</p>
-        <p style="margin:10px 0 0;font-family:monospace;font-size:28px;font-weight:bold;letter-spacing:3px;color:#ffffff;">{{ coupon_code }}</p>
-        <p style="margin:8px 0 0;font-size:12px;color:#f4f3e6;opacity:0.9;">Correo asociado para validación: <strong>{{ student_email }}</strong></p>
+
+      <!-- AVISO CRÍTICO DE LUGAR DE CANJE -->
+      <div style="margin:22px 0 0;background:#f4f3e6;border-left:5px solid #edefab;border-radius:14px;padding:16px 20px;color:#212426;">
+        <p style="margin:0;font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#51604d;">📍 ¿Dónde se utiliza este descuento?</p>
+        <p style="margin:6px 0 0;font-size:16px;font-weight:bold;color:#3F5132;">EXCLUSIVAMENTE EN EL SALÓN STYLE.PLUS</p>
+        <p style="margin:4px 0 0;font-size:12px;color:#555555;line-height:1.5;">
+          * Este beneficio se canjea directamente en Style.plus al agendar o pagar tu atención. No es aplicable para el pago o renovación de planes en Cima Pilates.
+        </p>
       </div>
     </div>
 
-    <div style="background:#f4f3e6;border-radius:28px;padding:28px;margin-top:16px;">
-      <h2 style="margin:0 0 12px;font-size:18px;color:#3F5132;">Cómo canjear tu descuento</h2>
-      <ol style="margin:0;padding-left:20px;line-height:1.8;color:#212426;">
-        <li>Agenda tu hora con <strong>Style.plus</strong> escribiendo directamente por <strong>Instagram</strong> o <strong>WhatsApp</strong> al salón.</li>
-        <li>Al momento de agendar, <strong>envía una captura de pantalla de este correo</strong> enviado desde Cima.Pilates (donde se vea tu correo electrónico <strong>{{ student_email }}</strong> y tu código único <strong>{{ coupon_code }}</strong>).</li>
-        <li>En Style.plus validarán tu correo y código en el sistema para aplicar tu <strong>10% de descuento</strong> en el servicio que elijas.</li>
-      </ol>
-      <p style="margin:24px 0 0;">
-        <a href="{{ instagram_url }}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#51604d;color:#f4f3e6;text-decoration:none;padding:14px 24px;border-radius:999px;font-weight:bold;">
-          Ir al Instagram de Style.plus
+    <!-- FOCO: CÓMO USAR TU DESCUENTO (PASO A PASO) -->
+    <div style="background:#f4f3e6;border-radius:28px;padding:30px;margin-top:16px;">
+      <h2 style="margin:0 0 16px;font-size:20px;color:#3F5132;">¿Cómo usar tu beneficio? Paso a paso</h2>
+      
+      <div style="margin-bottom:14px;background:#ffffff;border:1px solid #e2dec9;border-radius:16px;padding:16px 18px;">
+        <p style="margin:0;font-size:14px;font-weight:bold;color:#3F5132;">1. Agenda tu cita en Style.plus</p>
+        <p style="margin:6px 0 0;font-size:13px;line-height:1.6;color:#444444;">
+          Comunícate directamente con el equipo de Style.plus a través de su cuenta de <strong>Instagram (@style.plus._)</strong> o por su WhatsApp de atención para solicitar tu hora en el servicio que prefieras.
+        </p>
+      </div>
+
+      <div style="margin-bottom:14px;background:#ffffff;border:1px solid #e2dec9;border-radius:16px;padding:16px 18px;">
+        <p style="margin:0;font-size:14px;font-weight:bold;color:#3F5132;">2. Presenta tu cupón</p>
+        <p style="margin:6px 0 0;font-size:13px;line-height:1.6;color:#444444;">
+          Al momento de agendar o acudir a tu cita, <strong>muestra una captura de pantalla de este correo</strong> donde se aprecie claramente tu código de descuento y tu correo de alumna registrado (<strong>{{ student_email }}</strong>).
+        </p>
+      </div>
+
+      <div style="margin-bottom:18px;background:#ffffff;border:1px solid #e2dec9;border-radius:16px;padding:16px 18px;">
+        <p style="margin:0;font-size:14px;font-weight:bold;color:#3F5132;">3. Disfruta tu 10% OFF</p>
+        <p style="margin:6px 0 0;font-size:13px;line-height:1.6;color:#444444;">
+          En el salón Style.plus verificarán tu código y correo en su sistema y aplicarán automáticamente el <strong>10% de descuento</strong> en el total de tu atención.
+        </p>
+      </div>
+
+      <p style="margin:20px 0 0;text-align:center;">
+        <a href="{{ instagram_url }}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background:#51604d;color:#f4f3e6;text-decoration:none;padding:14px 28px;border-radius:999px;font-weight:bold;font-size:14px;">
+          Contactar a Style.plus por Instagram
         </a>
       </p>
-      <p style="margin:20px 0 0;font-size:12px;color:#555555;line-height:1.6;">
-        * Este beneficio es personal, asociado a tu correo registrado en Cima.Pilates y válido por un único uso. Si tienes dudas, escríbenos a {{ reply_to_email }}.
+
+      <!-- CÓDIGO DE DESCUENTO AL FINAL -->
+      <div style="margin:28px 0 10px;background:#3F5132;border:2px dashed #edefab;border-radius:20px;padding:22px;text-align:center;color:#ffffff;">
+        <p style="margin:0;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#edefab;font-weight:bold;">Tu código de descuento para Style.plus</p>
+        <p style="margin:10px 0 0;font-family:monospace;font-size:32px;font-weight:bold;letter-spacing:3px;color:#ffffff;">{{ coupon_code }}</p>
+        <p style="margin:8px 0 0;font-size:12px;color:#f4f3e6;opacity:0.95;">
+          Correo asociado para validación: <strong>{{ student_email }}</strong>
+        </p>
+        <p style="margin:6px 0 0;font-size:12px;color:#edefab;font-weight:bold;">
+          ✓ Válido exclusivamente en servicios de Style.plus
+        </p>
+      </div>
+
+      <p style="margin:16px 0 0;font-size:12px;color:#666666;line-height:1.6;text-align:center;">
+        * Beneficio personal e intransferible, válido por un solo uso en Style.plus. Si tienes cualquier consulta, escríbenos a {{ reply_to_email }}.
       </p>
     </div>
+
   </div>
 </body>
-
 </html>
-
