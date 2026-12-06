@@ -93,6 +93,19 @@
           </div>
         </div>
 
+        <div class="rounded-[1.5rem] border border-olive/15 bg-olive/5 p-5">
+          <label for="{{ form.sede_preferencia.id_for_label }}" class="text-sm font-semibold text-olive">
+            📍 {{ form.sede_preferencia.label }}
+          </label>
+          {{ form.sede_preferencia }}
+          <p class="mt-2 text-xs text-charcoal/65">
+            Esta sede se abrirá por defecto en tu agenda. Siempre podrás cambiar de sede o agendar en cualquiera de nuestras sucursales (Puente Alto o San Miguel).
+          </p>
+          {% for error in form.sede_preferencia.errors %}
+            <p class="mt-1 text-xs text-red-600">{{ error }}</p>
+          {% endfor %}
+        </div>
+
         <div class="rounded-[1.5rem] border border-olive/12 bg-ivory/70 p-5">
           <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Informacion para tus clases</p>
           <p class="mt-2 text-sm text-charcoal/65">Comparte antecedentes importantes para que el equipo conozca mejor tu contexto de practica.</p>

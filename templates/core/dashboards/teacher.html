@@ -22,6 +22,17 @@
     </div>
   </div>
 
+  <!-- Sede Asignada (Aislada para evitar cruces entre sucursales) -->
+  <div class="mt-6 flex flex-col gap-3 rounded-[1.5rem] border border-olive/15 bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <p class="text-xs font-bold uppercase tracking-wider text-olive">📍 Tu sede asignada: {{ selected_sede_meta.full_label }} ({{ selected_sede_meta.capacity }} cupos)</p>
+      <p class="mt-1 text-xs text-charcoal/65">{{ selected_sede_meta.address }} · {{ selected_sede_meta.metro }}</p>
+    </div>
+    <span class="inline-flex items-center gap-1.5 rounded-full bg-olive/10 px-4 py-1.5 text-xs font-semibold text-olive">
+      🔒 Vista exclusiva {{ selected_sede_meta.full_label }}
+    </span>
+  </div>
+
   <div class="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
     <div class="rounded-[1.5rem] border border-olive/12 bg-card p-7">
       <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Turnos del mes</p>

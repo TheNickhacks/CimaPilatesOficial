@@ -3,9 +3,135 @@
 {% block content %}
 <section class="mx-auto max-w-7xl px-5 py-12 lg:px-8">
   <div class="rounded-[2rem] bg-charcoal p-8 text-ivory md:p-10">
-    <p class="text-xs font-medium uppercase tracking-luxe text-butter">Consola administrativa</p>
-    <h1 class="mt-4 font-serif text-4xl font-light leading-tight">Control global del sistema</h1>
-    <p class="mt-3 max-w-2xl leading-relaxed text-ivory/75">Acceso a configuraciones, estadísticas, tickets y procesos de anonimización / borrado de datos.</p>
+    <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+      <div>
+        <p class="text-xs font-medium uppercase tracking-luxe text-butter">Consola administrativa</p>
+        <h1 class="mt-4 font-serif text-4xl font-light leading-tight">Control global del sistema</h1>
+        <p class="mt-3 max-w-2xl leading-relaxed text-ivory/75">Acceso a configuraciones, finanzas por sede, gestión de profesores, estadísticas y control de planes.</p>
+      </div>
+      <!-- Filtro por Sede para Finanzas, Ocupación y Solicitudes -->
+      <div class="flex flex-col gap-1.5">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-sand">Filtrar métricas y finanzas por sede:</span>
+        <div class="inline-flex flex-wrap gap-1.5 rounded-2xl bg-white/10 p-1.5">
+          <a href="?sede=all{% if selected_month %}&month={{ selected_month|date:'Y-m' }}{% endif %}"
+             class="rounded-xl px-3.5 py-2 text-xs font-bold transition {% if sede_filter == 'all' or not sede_filter %}bg-butter text-charcoal{% else %}text-ivory/80 hover:text-white{% endif %}">
+            Todas las sedes
+          </a>
+          <a href="?sede=puente_alto{% if selected_month %}&month={{ selected_month|date:'Y-m' }}{% endif %}"
+             class="rounded-xl px-3.5 py-2 text-xs font-bold transition {% if sede_filter == 'puente_alto' %}bg-butter text-charcoal{% else %}text-ivory/80 hover:text-white{% endif %}">
+            📍 Puente Alto
+          </a>
+          <a href="?sede=san_miguel{% if selected_month %}&month={{ selected_month|date:'Y-m' }}{% endif %}"
+             class="rounded-xl px-3.5 py-2 text-xs font-bold transition {% if sede_filter == 'san_miguel' %}bg-butter text-charcoal{% else %}text-ivory/80 hover:text-white{% endif %}">
+            ✨ San Miguel
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gestión de Profesores por Sede (Crear y Asignar Sede sin cruces) -->
+  <div class="mt-8 rounded-[2rem] border border-olive/15 bg-card p-8 shadow-sm">
+    <div class="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+      <div>
+        <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Equipo Docente por Sucursal</p>
+        <h2 class="mt-2 font-serif text-3xl font-light text-charcoal">Gestión de profesores por sede</h2>
+        <p class="mt-1 text-sm text-charcoal/70">Agrega nuevos profesores desde la web y asígnalos a <strong>Puente Alto</strong> o <strong>San Miguel</strong> para evitar cruces de agenda o información cruzada.</p>
+      </div>
+    </div>
+
+    <form method="post" class="mt-6 grid gap-4 rounded-[1.5rem] border border-olive/12 bg-ivory/70 p-5 sm:grid-cols-2 lg:grid-cols-6 items-end">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create_teacher" />
+      <div>
+        <label class="block text-[11px] font-bold uppercase tracking-wider text-charcoal/75">Nombre *</label>
+        <input type="text" name="teacher_nombre" required placeholder="Ej: Camila" class="mt-1.5 w-full rounded-xl border border-olive/15 bg-white px-3.5 py-2.5 text-sm text-charcoal outline-none focus:border-olive" />
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold uppercase tracking-wider text-charcoal/75">Apellido</label>
+        <input type="text" name="teacher_apellido" placeholder="Ej: Rojas" class="mt-1.5 w-full rounded-xl border border-olive/15 bg-white px-3.5 py-2.5 text-sm text-charcoal outline-none focus:border-olive" />
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold uppercase tracking-wider text-charcoal/75">Correo *</label>
+        <input type="email" name="teacher_email" required placeholder="profe@cimapilates.cl" class="mt-1.5 w-full rounded-xl border border-olive/15 bg-white px-3.5 py-2.5 text-sm text-charcoal outline-none focus:border-olive" />
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold uppercase tracking-wider text-charcoal/75">Contraseña *</label>
+        <input type="password" name="teacher_password" required minlength="6" placeholder="Mín. 6 caracteres" class="mt-1.5 w-full rounded-xl border border-olive/15 bg-white px-3.5 py-2.5 text-sm text-charcoal outline-none focus:border-olive" />
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold uppercase tracking-wider text-charcoal/75">Sede Asignada *</label>
+        <select name="teacher_sede" class="mt-1.5 w-full rounded-xl border border-olive/15 bg-white px-3.5 py-2.5 text-sm text-charcoal outline-none focus:border-olive">
+          <option value="puente_alto">Puente Alto</option>
+          <option value="san_miguel">San Miguel</option>
+        </select>
+      </div>
+      <div>
+        <button type="submit" class="w-full rounded-xl bg-olive px-4 py-2.5 text-xs font-extrabold uppercase tracking-wider text-ivory shadow-sm transition hover:bg-olive-gold">
+          + Agregar Profesor
+        </button>
+      </div>
+    </form>
+
+    <div class="mt-6 grid gap-5 md:grid-cols-2">
+      <!-- Profesores Puente Alto -->
+      <div class="rounded-[1.5rem] border border-olive/15 bg-ivory/60 p-5">
+        <div class="flex items-center justify-between">
+          <p class="text-xs font-extrabold uppercase tracking-wider text-olive">📍 Sede Puente Alto ({{ all_teachers_puente_alto|length }})</p>
+          <span class="rounded-full bg-olive/10 px-2.5 py-0.5 text-[10px] font-bold text-olive">8 cupos</span>
+        </div>
+        <div class="mt-3 space-y-2.5">
+          {% for t in all_teachers_puente_alto %}
+            <div class="flex items-center justify-between gap-3 rounded-xl border border-olive/10 bg-white px-3.5 py-2.5 text-xs">
+              <div>
+                <p class="font-semibold text-charcoal">{{ t.get_full_name|default:t.email }}</p>
+                <p class="text-[11px] text-charcoal/60">{{ t.email }}</p>
+              </div>
+              <form method="post" class="flex items-center gap-1.5">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="update_teacher_sede" />
+                <input type="hidden" name="teacher_id" value="{{ t.id }}" />
+                <input type="hidden" name="teacher_sede" value="san_miguel" />
+                <button type="submit" class="rounded-lg border border-olive/20 px-2.5 py-1 text-[11px] font-semibold text-olive hover:bg-olive hover:text-ivory transition">
+                  Mover a San Miguel →
+                </button>
+              </form>
+            </div>
+          {% empty %}
+            <p class="text-xs text-charcoal/60">Sin profesores asignados en Puente Alto.</p>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Profesores San Miguel -->
+      <div class="rounded-[1.5rem] border border-olive/20 bg-butter/25 p-5">
+        <div class="flex items-center justify-between">
+          <p class="text-xs font-extrabold uppercase tracking-wider text-olive">✨ Sede San Miguel ({{ all_teachers_san_miguel|length }})</p>
+          <span class="rounded-full bg-olive px-2.5 py-0.5 text-[10px] font-bold text-ivory">5 cupos</span>
+        </div>
+        <div class="mt-3 space-y-2.5">
+          {% for t in all_teachers_san_miguel %}
+            <div class="flex items-center justify-between gap-3 rounded-xl border border-olive/10 bg-white px-3.5 py-2.5 text-xs">
+              <div>
+                <p class="font-semibold text-charcoal">{{ t.get_full_name|default:t.email }}</p>
+                <p class="text-[11px] text-charcoal/60">{{ t.email }}</p>
+              </div>
+              <form method="post" class="flex items-center gap-1.5">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="update_teacher_sede" />
+                <input type="hidden" name="teacher_id" value="{{ t.id }}" />
+                <input type="hidden" name="teacher_sede" value="puente_alto" />
+                <button type="submit" class="rounded-lg border border-olive/20 px-2.5 py-1 text-[11px] font-semibold text-olive hover:bg-olive hover:text-ivory transition">
+                  ← Mover a Puente Alto
+                </button>
+              </form>
+            </div>
+          {% empty %}
+            <p class="text-xs text-charcoal/60">Aún no hay profesores asignados a San Miguel. Agrégalos usando el formulario de arriba.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Banner de Activación Directa de Planes (Admin) -->

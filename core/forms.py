@@ -490,7 +490,7 @@ class SingleClassPublicBookingForm(forms.Form):
 
 	def clean_tipo_clase(self):
 		tipo = (self.cleaned_data.get("tipo_clase") or "prueba").strip().lower()
-		if tipo not in {"prueba", "suelta"}:
+		if tipo not in {"prueba", "suelta", "gratis"}:
 			tipo = "prueba"
 		return tipo
 
@@ -527,8 +527,45 @@ class SingleClassPublicBookingForm(forms.Form):
 		rut = cleaned_data.get("rut")
 		tipo_clase = cleaned_data.get("tipo_clase") or "prueba"
 		is_trial = (tipo_clase == "prueba")
+		is_gratis = (tipo_clase == "gratis")
 		codigo_cupon = (cleaned_data.get("codigo_cupon") or "").strip()
 		metodo_pago = (cleaned_data.get("metodo_pago") or "").strip()
+
+		if is_gratis:
+			from datetime import date as dt_date, timezone as dt_timezone
+			from django.utils import timezone
+			session_dt = self.session.starts_at
+			if timezone.is_naive(session_dt):
+				session_local = timezone.localtime(session_dt.replace(tzinfo=dt_timezone.utc), timezone.get_current_timezone())
+			else:
+				session_local = timezone.localtime(session_dt, timezone.get_current_timezone())
+
+			if getattr(self.session, "sede", "puente_alto") != "san_miguel":
+				msg = "La Clase Gratis de Puertas Abiertas (09/12 al 12/12) es exclusiva para Sede San Miguel."
+				self.add_error("session_id", msg)
+				self.add_error(None, msg)
+			elif not (dt_date(2026, 12, 9) <= session_local.date() <= dt_date(2026, 12, 12)):
+				msg = "La Clase Gratis de Puertas Abiertas solo está disponible para bloques entre el 09/12 y el 12/12."
+				self.add_error("session_id", msg)
+				self.add_error(None, msg)
+
+			cleaned_data["metodo_pago"] = PaymentMethod.IN_STUDIO
+			cleaned_data["codigo_cupon"] = ""
+			self.coupon_obj = None
+
+			if email and SingleClassBooking.objects.filter(
+				email__iexact=email,
+				tipo_clase="gratis",
+				estado__in=(SingleClassBookingStatus.PENDING, SingleClassBookingStatus.CONFIRMED),
+			).exists():
+				self.add_error("email", "La Clase Gratis de Puertas Abiertas está limitada a 1 por persona (ya registras una reserva con este correo).")
+			if rut and SingleClassBooking.objects.filter(
+				rut=rut,
+				tipo_clase="gratis",
+				estado__in=(SingleClassBookingStatus.PENDING, SingleClassBookingStatus.CONFIRMED),
+			).exists():
+				self.add_error("rut", "La Clase Gratis de Puertas Abiertas está limitada a 1 por persona (ya registras una reserva con este RUT).")
+			return cleaned_data
 
 		if codigo_cupon and not is_trial:
 			self.add_error("codigo_cupon", "El cupón de Primera Clase Gratis solo es válido para agendar una Clase de Prueba.")
@@ -625,8 +662,14 @@ class SingleClassPublicBookingForm(forms.Form):
 		notas = (self.cleaned_data.get("notas") or "").strip()
 		estado = SingleClassBookingStatus.PENDING
 		metodo_pago = self.cleaned_data.get("metodo_pago") or PaymentMethod.TRANSFER
+		tipo_clase = self.cleaned_data.get("tipo_clase") or "prueba"
 
-		if self.coupon_obj:
+		if tipo_clase == "gratis":
+			metodo_pago = PaymentMethod.IN_STUDIO
+			estado = SingleClassBookingStatus.CONFIRMED
+			open_house_nota = "[✨ Puertas Abiertas San Miguel · Clase Gratis 09/12–12/12]"
+			notas = f"{open_house_nota} {notas}".strip()
+		elif self.coupon_obj:
 			metodo_pago = PaymentMethod.COUPON
 			estado = SingleClassBookingStatus.CONFIRMED
 			cupon_nota = f"[💅 Beneficio Style.plus x Cima.Pilates Primera Clase Gratis canjeado: {self.coupon_obj.code}]"

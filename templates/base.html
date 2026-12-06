@@ -5,9 +5,64 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>{% block title %}Cima Pilates{% endblock %}</title>
+  <title>{% block title %}Cima Pilates | Estudios de Reformer en Puente Alto y San Miguel{% endblock %}</title>
   <meta name="description"
-    content="Cima Pilates SpA — Estudio boutique de Pilates Reformer enfocado en el bienestar de la mujer. Av. Concha y Toro 3346, Local 41, Puente Alto." />
+    content="{% block meta_description %}Cima Pilates SpA — Estudios boutique de Pilates Reformer en Puente Alto (Metro Sótero del Río) y San Miguel (Metro El Llano, 5 personas por clase). Usa tu plan vigente en ambas sucursales.{% endblock %}" />
+  <meta name="keywords"
+    content="Pilates Reformer, Cima Pilates, Pilates Puente Alto, Pilates San Miguel, Metro El Llano, Metro Sótero del Río, clases de pilates reformer Santiago, estudio boutique pilates" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <link rel="canonical" href="{{ request.build_absolute_uri }}" />
+
+  <!-- Open Graph / Redes Sociales / IA -->
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="es_CL" />
+  <meta property="og:site_name" content="Cima Pilates" />
+  <meta property="og:title" content="Cima Pilates | Estudios de Pilates Reformer en Puente Alto y San Miguel" />
+  <meta property="og:description" content="Clases guiadas de Pilates Reformer en grupos reducidos. Sede Puente Alto (8 Reformers) y Nueva Sede San Miguel en Metro El Llano (5 personas por clase). Puertas Abiertas del 09/12 al 12/12." />
+  <meta property="og:url" content="{{ request.build_absolute_uri }}" />
+  <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'img/hero-reformer.jpg' %}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Cima Pilates | Pilates Reformer en Puente Alto y San Miguel" />
+  <meta name="twitter:description" content="Estudios boutique de Pilates Reformer en Puente Alto y San Miguel (Metro El Llano). Agenda online y usa tu plan en cualquiera de nuestras sucursales." />
+
+  <!-- Datos Estructurados JSON-LD (Schema.org para Google y Motores de IA) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "ExerciseGym",
+        "name": "Cima Pilates — Sede Puente Alto",
+        "description": "Estudio boutique de Pilates Reformer enfocado en el bienestar de la mujer. 8 máquinas Reformer.",
+        "url": "{{ request.scheme }}://{{ request.get_host }}/",
+        "image": "{{ request.scheme }}://{{ request.get_host }}{% static 'img/studio-room.jpg' %}",
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "Av. Concha y Toro 3346, Local 41 (4to Piso)",
+          "addressLocality": "Puente Alto",
+          "addressRegion": "Región Metropolitana",
+          "addressCountry": "CL"
+        },
+        "openingHours": ["Mo-Fr 07:10-12:00", "Mo-Fr 16:10-21:00", "Sa 09:10-14:00"]
+      },
+      {
+        "@type": "ExerciseGym",
+        "name": "Cima Pilates — Sede San Miguel",
+        "description": "Estudio boutique de Pilates Reformer a pasos de Metro El Llano. Grupos reducidos de 5 personas por clase (5 máquinas Reformer).",
+        "url": "{{ request.scheme }}://{{ request.get_host }}/#estudio-san-miguel",
+        "image": "{{ request.scheme }}://{{ request.get_host }}{% static 'img/hero-reformer.jpg' %}",
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "Fernando Lazcano 1496-A, 2do Piso",
+          "addressLocality": "San Miguel",
+          "addressRegion": "Región Metropolitana",
+          "addressCountry": "CL"
+        },
+        "openingHours": ["Mo,Fr 07:10-12:00", "Tu-Th 08:10-12:00", "Mo-Th 17:10-21:00", "Fr 16:10-21:00", "Sa 09:10-12:00"]
+      }
+    ]
+  }
+  </script>
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -53,28 +108,24 @@
 </head>
 
 <body class="bg-crema text-charcoal antialiased">
-  <!-- BLACK FRIDAY MOVING ANNOUNCEMENT BAR (EN NEGRO CON MOVIMIENTO) -->
-  <div class="relative overflow-hidden bg-black text-white py-2.5 border-b border-white/10 z-[60] cursor-pointer select-none"
-       onclick="if(window.location.pathname === '/' || window.location.pathname === '') { window.dispatchEvent(new CustomEvent('open-bf-modal')); const el = document.getElementById('black-friday'); if(el) el.scrollIntoView({behavior: 'smooth'}); } else { window.location.href = '{% url 'core:home' %}?open_bf=1#black-friday'; }">
-    <div class="flex whitespace-nowrap animate-marquee items-center text-[11px] sm:text-xs font-semibold uppercase tracking-widest text-white">
+  <!-- BARRA SUPERIOR CON MOVIMIENTO: LANZAMIENTO SEGUNDA SEDE SAN MIGUEL 09/12 -->
+  <div class="relative overflow-hidden bg-forest text-crema py-2.5 border-b border-sand/20 z-[60] cursor-pointer select-none"
+       onclick="if(window.location.pathname === '/' || window.location.pathname === '') { window.dispatchEvent(new CustomEvent('open-launch-modal')); } else { window.location.href = '{% url 'core:home' %}#estudio'; }">
+    <div class="flex whitespace-nowrap animate-marquee items-center text-[11px] sm:text-xs font-semibold uppercase tracking-widest text-crema">
       <div class="flex items-center gap-6 shrink-0 pr-6">
-        <span class="flex items-center gap-2">🖤 <strong>Ampliamos Black Friday</strong> hasta el día Viernes 04/12 para que aproveches los descuentos.</span>
+        <span class="flex items-center gap-2">✨ <strong>Lanzamiento segunda sede San Miguel</strong> · Puertas Abiertas del 09/12 al 12/12 (1 clase gratis por persona)</span>
         <span class="text-sand font-bold">✦</span>
-        <span class="font-extrabold text-sand underline underline-offset-4 decoration-sand/60 hover:text-white transition-colors">¡Ver Descuentos Especiales aquí! 🔥</span>
+        <span class="font-extrabold text-sand underline underline-offset-4 decoration-sand/60 hover:text-white transition-colors">5 personas por clase · Fernando Lazcano 1496-A, 2do Piso (Metro El Llano)</span>
         <span class="text-sand font-bold">✦</span>
-        <span class="flex items-center gap-2">🖤 <strong>Ampliamos Black Friday</strong> hasta el día Viernes 04/12 para que aproveches los descuentos.</span>
-        <span class="text-sand font-bold">✦</span>
-        <span class="font-extrabold text-sand underline underline-offset-4 decoration-sand/60 hover:text-white transition-colors">Hasta 15% OFF en Planes Trimestrales y Mensuales 🔥</span>
+        <span class="flex items-center gap-2">💫 <strong>Puedes utilizar tu plan vigente en cualquiera de nuestras sucursales</strong></span>
         <span class="text-sand font-bold">✦</span>
       </div>
       <div class="flex items-center gap-6 shrink-0 pr-6" aria-hidden="true">
-        <span class="flex items-center gap-2">🖤 <strong>Ampliamos Black Friday</strong> hasta el día Viernes 04/12 para que aproveches los descuentos.</span>
+        <span class="flex items-center gap-2">✨ <strong>Lanzamiento segunda sede San Miguel</strong> · Puertas Abiertas del 09/12 al 12/12 (1 clase gratis por persona)</span>
         <span class="text-sand font-bold">✦</span>
-        <span class="font-extrabold text-sand underline underline-offset-4 decoration-sand/60 hover:text-white transition-colors">¡Ver Descuentos Especiales aquí! 🔥</span>
+        <span class="font-extrabold text-sand underline underline-offset-4 decoration-sand/60 hover:text-white transition-colors">5 personas por clase · Fernando Lazcano 1496-A, 2do Piso (Metro El Llano)</span>
         <span class="text-sand font-bold">✦</span>
-        <span class="flex items-center gap-2">🖤 <strong>Ampliamos Black Friday</strong> hasta el día Viernes 04/12 para que aproveches los descuentos.</span>
-        <span class="text-sand font-bold">✦</span>
-        <span class="font-extrabold text-sand underline underline-offset-4 decoration-sand/60 hover:text-white transition-colors">Hasta 15% OFF en Planes Trimestrales y Mensuales 🔥</span>
+        <span class="flex items-center gap-2">💫 <strong>Puedes utilizar tu plan vigente en cualquiera de nuestras sucursales</strong></span>
         <span class="text-sand font-bold">✦</span>
       </div>
     </div>
@@ -90,8 +141,8 @@
       </a>
 
       <nav class="hidden items-center gap-7 text-xs font-semibold uppercase tracking-wider text-charcoal/80 lg:flex">
-        <a href="{% url 'core:home' %}#black-friday" onclick="window.dispatchEvent(new CustomEvent('open-bf-modal'));" class="rounded-full bg-black px-3.5 py-1.5 text-white font-extrabold tracking-wider transition-all hover:bg-forest shadow-sm flex items-center gap-1.5 border border-white/20">
-          <span>🖤</span> Black Friday
+        <a href="{% url 'core:home' %}#estudio" onclick="window.dispatchEvent(new CustomEvent('open-launch-modal'));" class="rounded-full bg-forest px-3.5 py-1.5 text-crema font-extrabold tracking-wider transition-all hover:bg-olive shadow-sm flex items-center gap-1.5 border border-sand/30">
+          <span>✨</span> San Miguel 09/12
         </a>
         <a href="{% url 'core:home' %}#metodo" class="transition-colors hover:text-olive">Método</a>
         <a href="{% url 'core:home' %}#estudio" class="transition-colors hover:text-olive">Estudio</a>
@@ -129,10 +180,10 @@
 
     <div x-show="open" x-cloak class="border-t border-olive/15 bg-ivory px-5 py-4 lg:hidden">
       <nav class="flex flex-col gap-1 text-sm font-medium text-charcoal/80">
-        <a href="{% url 'core:home' %}#black-friday" @click="open=false; window.dispatchEvent(new CustomEvent('open-bf-modal'));"
-          class="rounded-xl px-3 py-2.5 font-bold text-white bg-black flex items-center justify-between shadow-sm">
-          <span class="flex items-center gap-2"><span>🖤</span> Black Friday Cima</span>
-          <span class="rounded-md bg-white/20 px-2 py-0.5 text-[10px] font-extrabold text-white">Hasta 04/12</span>
+        <a href="{% url 'core:home' %}#estudio" @click="open=false; window.dispatchEvent(new CustomEvent('open-launch-modal'));"
+          class="rounded-xl px-3 py-2.5 font-bold text-crema bg-forest flex items-center justify-between shadow-sm">
+          <span class="flex items-center gap-2"><span>✨</span> Nueva Sede San Miguel</span>
+          <span class="rounded-md bg-sand/20 px-2 py-0.5 text-[10px] font-extrabold text-sand">09/12</span>
         </a>
         <a href="{% url 'core:home' %}#metodo" @click="open=false"
           class="rounded-xl px-3 py-2.5 hover:bg-olive/5">Método</a>
@@ -193,12 +244,16 @@
             en el bienestar de la mujer. Técnica, calma y progreso en cada clase.</p>
         </div>
         <div>
-          <p class="text-xs font-medium uppercase tracking-luxe text-sand">Estudio</p>
-          <ul class="mt-4 space-y-2 text-sm text-crema/75">
-            <li>Av. Concha y Toro 3346, Local 41, Puente Alto</li>
-            <li>Metro Sótero del Río</li>
-            <li>Lun a Vie · 07:10–12:00 y 16:10–21:00 hrs</li>
-            <li>Sábado · 09:10–14:00 hrs</li>
+          <p class="text-xs font-medium uppercase tracking-luxe text-sand">Nuestras Sedes y Horarios</p>
+          <ul class="mt-4 space-y-2.5 text-sm text-crema/75">
+            <li>
+              <strong class="text-crema">Puente Alto:</strong> Av. Concha y Toro 3346, Local 41 (4to Piso) · Metro Sótero del Río
+              <span class="block text-xs text-crema/65 mt-0.5">Lun–Vie 07:10–12:00 y 16:10–21:00 · Sáb 09:10–14:00 hrs</span>
+            </li>
+            <li>
+              <strong class="text-sand">San Miguel (09/12):</strong> Fernando Lazcano 1496-A, 2do Piso · Metro El Llano
+              <span class="block text-xs text-crema/65 mt-0.5">AM: Lun y Vie 07:10–12:00 / Mar–Jue 08:10–12:00 · PM: Lun–Jue 17:10–21:00 / Vie 16:10–21:00 · Sáb 09:10–12:00 hrs</span>
+            </li>
           </ul>
         </div>
         <div>
@@ -215,7 +270,7 @@
       <div
         class="mt-12 flex flex-col gap-2 border-t border-ivory/12 pt-6 text-xs text-ivory/50 sm:flex-row sm:items-center sm:justify-between">
         <p>© Cima Pilates SpA. Todos los derechos reservados.</p>
-        <p>Puente Alto · Región Metropolitana</p>
+        <p>Puente Alto &amp; San Miguel · Región Metropolitana</p>
       </div>
     </div>
   </footer>
@@ -239,6 +294,31 @@
     }
     .animate-marquee:hover {
       animation-play-state: paused;
+    }
+    .bg-cima-glitter {
+      background-color: #4a5b42;
+      background-image:
+        linear-gradient(125deg, rgba(237, 239, 171, 0.2) 0%, rgba(255, 255, 255, 0.04) 40%, rgba(237, 239, 171, 0.26) 55%, rgba(63, 81, 50, 0.3) 100%),
+        radial-gradient(circle at 12% 24%, rgba(255, 255, 255, 0.92) 0 1px, transparent 1.6px),
+        radial-gradient(circle at 72% 18%, rgba(237, 239, 171, 0.95) 0 1.2px, transparent 2px),
+        radial-gradient(circle at 38% 68%, rgba(255, 255, 255, 0.85) 0 1px, transparent 1.7px),
+        radial-gradient(circle at 86% 74%, rgba(237, 239, 171, 0.9) 0 1.1px, transparent 1.9px),
+        radial-gradient(circle at 54% 42%, rgba(255, 255, 255, 0.78) 0 0.9px, transparent 1.5px),
+        radial-gradient(circle at 24% 84%, rgba(212, 224, 155, 0.9) 0 1.2px, transparent 2px),
+        radial-gradient(circle at 64% 88%, rgba(255, 255, 255, 0.85) 0 0.9px, transparent 1.6px),
+        radial-gradient(circle at 90% 34%, rgba(255, 255, 255, 0.8) 0 1px, transparent 1.6px),
+        linear-gradient(135deg, #3f5132 0%, #586c4b 45%, #46593b 75%, #37472c 100%);
+      background-size: 100% 100%, 22px 22px, 19px 19px, 26px 26px, 21px 21px, 17px 17px, 29px 29px, 24px 24px, 18px 18px, 100% 100%;
+    }
+    .bg-cima-glitter-soft {
+      background-color: #f3f5ec;
+      background-image:
+        radial-gradient(circle at 18% 28%, rgba(81, 96, 77, 0.22) 0 1px, transparent 1.8px),
+        radial-gradient(circle at 76% 22%, rgba(168, 178, 114, 0.35) 0 1.2px, transparent 2px),
+        radial-gradient(circle at 46% 72%, rgba(255, 255, 255, 0.95) 0 1.3px, transparent 2.2px),
+        radial-gradient(circle at 84% 76%, rgba(81, 96, 77, 0.18) 0 1px, transparent 1.8px),
+        linear-gradient(135deg, #eef2e3 0%, #ffffff 55%, #e7edd9 100%);
+      background-size: 24px 24px, 20px 20px, 28px 28px, 22px 22px, 100% 100%;
     }
   </style>
 </body>

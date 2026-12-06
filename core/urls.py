@@ -6,6 +6,9 @@ app_name = "core"
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("robots.txt", views.robots_txt, name="robots_txt"),
+    path("sitemap.xml", views.sitemap_xml, name="sitemap_xml"),
+    path("llms.txt", views.llms_txt, name="llms_txt"),
     path("agenda/clase-suelta/", views.public_single_class_booking, name="public_single_class_booking"),
     path("agenda/confirmar/<str:token>/", views.confirm_class_reservation, name="confirm_class_reservation"),
     path("dashboard/", views.dashboard_redirect, name="dashboard_redirect"),

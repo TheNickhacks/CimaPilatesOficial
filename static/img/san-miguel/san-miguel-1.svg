@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" fill="none">
+  <rect width="800" height="1000" fill="#51604d"/>
+  <rect x="40" y="40" width="720" height="920" rx="36" stroke="#edefab" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="10 10"/>
+  <text x="400" y="430" text-anchor="middle" fill="#edefab" font-family="Georgia, serif" font-size="22" letter-spacing="6">CIMA PILATES · NUEVA SEDE</text>
+  <text x="400" y="500" text-anchor="middle" fill="#f4f3e6" font-family="Georgia, serif" font-size="54">San Miguel</text>
+  <text x="400" y="560" text-anchor="middle" fill="#f4f3e6" fill-opacity="0.8" font-family="Arial, sans-serif" font-size="22">Sala 5 Máquinas Reformer</text>
+  <text x="400" y="610" text-anchor="middle" fill="#edefab" font-family="Arial, sans-serif" font-size="18">Fernando Lazcano 1496-A · 2do Piso</text>
+  <text x="400" y="655" text-anchor="middle" fill="#f4f3e6" fill-opacity="0.6" font-family="Arial, sans-serif" font-size="16">Espacio reservado para foto 1 (static/img/san-miguel/san-miguel-1.svg)</text>
+</svg>

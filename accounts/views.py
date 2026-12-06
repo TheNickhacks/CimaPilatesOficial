@@ -72,7 +72,10 @@ def signup_student(request):
 			messages.success(request, "Tu cuenta fue creada correctamente.")
 			return redirect(_post_auth_redirect(request))
 	else:
-		form = StudentSignUpForm()
+		sede_q = request.GET.get("sede", "")
+		form = StudentSignUpForm(
+			initial={"sede_preferencia": sede_q} if sede_q in {"puente_alto", "san_miguel"} else None
+		)
 
 	return render(request, "accounts/signup.html", {"form": form, "next": request.GET.get("next", "")})
 
@@ -108,6 +111,7 @@ def profile(request):
 					"rut": request.user.rut,
 					"email": request.user.email,
 					"telefono": request.user.telefono,
+					"sede_preferencia": request.user.sede_preferencia,
 					"informacion_salud": request.user.informacion_salud,
 					"consideraciones_clase": request.user.consideraciones_clase,
 					"contacto_emergencia": request.user.contacto_emergencia,
@@ -148,6 +152,7 @@ def profile(request):
 				"rut": request.user.rut,
 				"email": request.user.email,
 				"telefono": request.user.telefono,
+				"sede_preferencia": request.user.sede_preferencia,
 				"informacion_salud": request.user.informacion_salud,
 				"consideraciones_clase": request.user.consideraciones_clase,
 				"contacto_emergencia": request.user.contacto_emergencia,

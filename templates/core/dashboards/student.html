@@ -69,14 +69,20 @@
           </div>
         {% endif %}
         <div>
-        <p class="text-xs font-medium uppercase tracking-luxe text-butter">Panel de alumna</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <p class="text-xs font-medium uppercase tracking-luxe text-butter">Panel de alumna</p>
+          <span class="rounded-full bg-ivory/15 px-3 py-0.5 text-[11px] font-semibold text-butter">
+            📍 Sede preferida: {{ request.user.sede_preferencia_label }}
+          </span>
+        </div>
         <h1 class="mt-4 font-serif text-4xl font-light leading-tight">Hola, {{ request.user.get_full_name|default:request.user.email }}</h1>
-        <p class="mt-3 max-w-2xl leading-relaxed text-ivory/80">Desde aqui gestionas tu plan, revisas su vigencia y actualizas tus datos personales cuando lo necesites.</p>
+        <p class="mt-3 max-w-2xl leading-relaxed text-ivory/80">Desde aquí gestionas tu plan, revisas su vigencia y reservas tus clases. <strong>Puedes utilizar tu plan vigente en cualquiera de nuestras sucursales</strong> (Puente Alto o San Miguel).</p>
         </div>
       </div>
-      <div class="flex flex-col gap-3 sm:flex-row">
-        <a href="{% url 'core:student_schedule' %}" class="rounded-full bg-ivory px-5 py-2.5 text-sm font-medium text-olive transition-colors hover:bg-butter">Ver agenda</a>
-        <a href="{% url 'accounts:profile' %}" class="rounded-full border border-ivory/30 px-5 py-2.5 text-sm font-medium text-ivory transition-colors hover:bg-ivory/10">Editar perfil</a>
+      <div class="flex flex-wrap gap-2.5">
+        <a href="{% url 'core:student_schedule' %}?sede=puente_alto" class="rounded-full bg-ivory px-4 py-2.5 text-sm font-medium text-olive transition-colors hover:bg-butter">Agenda Puente Alto</a>
+        <a href="{% url 'core:student_schedule' %}?sede=san_miguel" class="rounded-full bg-butter px-4 py-2.5 text-sm font-semibold text-charcoal transition-colors hover:bg-ivory">✨ Agenda San Miguel</a>
+        <a href="{% url 'accounts:profile' %}" class="rounded-full border border-ivory/30 px-4 py-2.5 text-sm font-medium text-ivory transition-colors hover:bg-ivory/10">Editar perfil</a>
       </div>
     </div>
   </div>

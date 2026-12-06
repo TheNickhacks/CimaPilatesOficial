@@ -164,8 +164,9 @@ EMAIL_USE_SSL = os.getenv("EMAIL_USE_SSL", "False").lower() == "true"
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Cima Pilates <no-reply@cimapilates.cl>")
 REPLY_TO_EMAIL = os.getenv("REPLY_TO_EMAIL", "nnavarrogarrido02@gmail.com")
 BOOKING_NOTIFICATION_EMAILS = [
-    email.strip() for email in os.getenv("BOOKING_NOTIFICATION_EMAILS", "nnavarrogarrido02@gmail.com,contacto@cimapilates.cl").split(",")
-    if email.strip()
+    email.strip()
+    for email in os.getenv("BOOKING_NOTIFICATION_EMAILS", "nnavarrogarrido02@gmail.com").split(",")
+    if email.strip() and email.strip().lower() != "contacto@cimapilates.cl"
 ]
 SITE_URL = os.getenv("SITE_URL", "http://127.0.0.1:8000")
 

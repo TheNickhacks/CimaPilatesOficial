@@ -13,9 +13,9 @@
           </div>
         {% endif %}
         <div>
-          <p class="text-xs font-medium uppercase tracking-luxe text-butter">Agenda de clases</p>
+          <p class="text-xs font-medium uppercase tracking-luxe text-butter">Agenda de clases · {{ selected_sede_meta.full_label }}</p>
           <h1 class="mt-3 font-serif text-4xl font-light leading-tight">Reserva y gestiona tus bloques</h1>
-          <p class="mt-3 max-w-2xl text-sm leading-relaxed text-ivory/80">La reserva se habilita con una semana exacta de anticipacion, cada clase admite 8 alumnas y el sistema valida automaticamente tu plan vigente y clases disponibles.</p>
+          <p class="mt-3 max-w-2xl text-sm leading-relaxed text-ivory/80">La reserva se habilita con una semana exacta de anticipación, cada clase en <strong>{{ selected_sede_meta.full_label }}</strong> admite <strong>{{ selected_sede_meta.capacity }} alumnas</strong> y el sistema valida automáticamente tu plan vigente.</p>
         </div>
       </div>
       <div class="flex flex-col gap-3 sm:flex-row">
@@ -23,6 +23,40 @@
         <a href="{% url 'core:student_dashboard' %}" class="rounded-full bg-ivory px-5 py-2.5 text-sm font-medium text-olive transition-colors hover:bg-butter">Volver al panel</a>
       </div>
     </div>
+  </div>
+
+  <!-- Selector de Sede + Disclaimer de Uso en Ambas Sucursales -->
+  <div class="mt-6 rounded-[1.75rem] border border-olive/15 bg-card p-5 shadow-sm sm:p-6">
+    <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div>
+        <div class="inline-flex items-center gap-2 rounded-full bg-olive/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-olive">
+          <span>📍 Estás viendo: {{ selected_sede_meta.full_label }}</span>
+        </div>
+        <p class="mt-2 text-sm font-semibold text-charcoal">
+          Puedes utilizar tu plan vigente en cualquiera de nuestras sucursales
+        </p>
+        <p class="mt-1 text-xs text-charcoal/65">
+          {{ selected_sede_meta.address }} · {{ selected_sede_meta.metro }} · {{ selected_sede_meta.machines_label }}
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2.5">
+        {% for s in sede_list %}
+          <a href="?sede={{ s.code }}"
+             class="inline-flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-sm font-semibold transition-all {% if selected_sede == s.code %}border-olive bg-olive text-ivory shadow-sm{% else %}border-olive/20 bg-ivory text-charcoal hover:border-olive hover:bg-olive/5{% endif %}">
+            <span>{% if s.code == 'san_miguel' %}✨{% else %}📍{% endif %}</span>
+            <span>{{ s.full_label }}</span>
+            <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {% if selected_sede == s.code %}bg-ivory/20 text-ivory{% else %}bg-olive/10 text-olive{% endif %}">
+              {{ s.capacity }} cupos
+            </span>
+          </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% if selected_sede == 'san_miguel' %}
+      <div class="mt-4 rounded-xl border border-amber-300/70 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900">
+        ✨ <strong>Nueva Sede San Miguel (Metro El Llano):</strong> Fernando Lazcano 1496-A, 2do Piso · 5 personas por clase (5 Reformers). Clases disponibles a partir del <strong>Miércoles 09 de Diciembre</strong>.
+      </div>
+    {% endif %}
   </div>
 
   <div class="mt-6 grid gap-4 lg:grid-cols-3">
@@ -55,6 +89,7 @@
     x-data="{
       activeWeek: {{ default_calendar_week_index|default:0 }},
       panelOpen: false,
+      confirmModalOpen: false,
       noteDraft: '',
       selectedSlot: null,
       openSlot(el) {
@@ -73,9 +108,11 @@
           note: el.dataset.note || '',
         };
         this.noteDraft = this.selectedSlot.note;
+        this.confirmModalOpen = false;
         this.panelOpen = true;
       },
       closePanel() {
+        this.confirmModalOpen = false;
         this.panelOpen = false;
       }
     }"
@@ -200,9 +237,12 @@
         >
           <div class="flex items-start justify-between gap-4 border-b border-olive/10 px-6 py-6">
             <div>
-              <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Detalle de clase</p>
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-olive/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-olive">
+                📍 {{ selected_sede_meta.full_label }}
+              </span>
               <h3 class="mt-3 font-serif text-3xl text-charcoal" x-text="selectedSlot ? selectedSlot.timeLabel : ''"></h3>
-              <p class="mt-2 text-sm text-charcoal/65" x-text="selectedSlot ? selectedSlot.dayLabel : ''"></p>
+              <p class="mt-1.5 text-sm text-charcoal/65" x-text="selectedSlot ? selectedSlot.dayLabel : ''"></p>
+              <p class="mt-1 text-xs text-charcoal/55">{{ selected_sede_meta.address }}</p>
             </div>
             <button type="button" @click="closePanel()" class="rounded-full border border-olive/15 px-4 py-2 text-sm font-medium text-charcoal/70 transition-colors hover:bg-olive/5">
               Cerrar
@@ -244,6 +284,7 @@
             </div>
 
             <form
+              x-ref="bookForm"
               method="post"
               x-show="selectedSlot && selectedSlot.canBook && !selectedSlot.isBooked"
               x-cloak
@@ -251,6 +292,7 @@
             >
               {% csrf_token %}
               <input type="hidden" name="action" value="book" />
+              <input type="hidden" name="sede" value="{{ selected_sede }}" />
               <input type="hidden" name="session_id" :value="selectedSlot ? selectedSlot.sessionId : ''" />
               <div>
                 <label class="text-sm font-medium text-charcoal">Nota</label>
@@ -262,7 +304,7 @@
                   placeholder="Agrega una nota si lo necesitas"
                 ></textarea>
               </div>
-              <button type="submit" class="btn-booking-primary w-full">Reservar clase</button>
+              <button type="button" @click="confirmModalOpen = true" class="btn-booking-primary w-full">Reservar clase</button>
             </form>
 
             <div
@@ -293,6 +335,47 @@
             </div>
           </div>
         </aside>
+      </div>
+    </div>
+
+    <!-- Pop-up de Confirmación de Sede, Día y Horario -->
+    <div x-show="confirmModalOpen" x-cloak class="fixed inset-0 z-[110] flex items-center justify-center p-4">
+      <div class="fixed inset-0 bg-charcoal/70 backdrop-blur-sm" @click="confirmModalOpen = false"></div>
+      <div class="relative z-10 w-full max-w-md rounded-[2rem] border border-olive/20 bg-card p-6 shadow-2xl sm:p-8">
+        <div class="inline-flex items-center gap-2 rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-900">
+          <span>⚠️ Confirma tu sede antes de agendar</span>
+        </div>
+        <h3 class="mt-4 font-serif text-2xl text-charcoal">¿Confirmas esta reserva?</h3>
+        <p class="mt-2 text-xs leading-relaxed text-charcoal/70">
+          Revisa cuidadosamente que la sucursal, el día y el horario correspondan a la clase a la que asistirás:
+        </p>
+
+        <div class="mt-5 space-y-3 rounded-2xl border border-olive/15 bg-ivory p-4 text-sm">
+          <div class="flex items-start justify-between gap-3 border-b border-olive/10 pb-2.5">
+            <span class="text-xs font-semibold uppercase tracking-wider text-olive-gold">Sede</span>
+            <div class="text-right">
+              <p class="font-bold text-olive">{{ selected_sede_meta.full_label }}</p>
+              <p class="text-[11px] text-charcoal/65">{{ selected_sede_meta.address }}</p>
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-3 border-b border-olive/10 pb-2.5">
+            <span class="text-xs font-semibold uppercase tracking-wider text-olive-gold">Día</span>
+            <span class="font-semibold text-charcoal" x-text="selectedSlot ? selectedSlot.dayLabel : ''"></span>
+          </div>
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-xs font-semibold uppercase tracking-wider text-olive-gold">Horario</span>
+            <span class="font-bold text-charcoal" x-text="selectedSlot ? selectedSlot.timeLabel : ''"></span>
+          </div>
+        </div>
+
+        <div class="mt-6 flex flex-col gap-2.5 sm:flex-row">
+          <button type="button" @click="confirmModalOpen = false" class="w-full rounded-full border border-olive/25 px-5 py-3 text-sm font-semibold text-charcoal transition hover:bg-olive/5">
+            Volver / Revisar
+          </button>
+          <button type="button" @click="$refs.bookForm.submit()" class="btn-booking-primary w-full py-3 text-sm font-bold">
+            Sí, confirmar reserva
+          </button>
+        </div>
       </div>
     </div>
   </div>

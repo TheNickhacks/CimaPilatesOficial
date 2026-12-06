@@ -2,7 +2,7 @@ import json
 import secrets
 from calendar import monthrange
 from collections import defaultdict
-from datetime import datetime, time, timedelta, timezone as dt_timezone
+from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 
 from django.contrib import messages
 from django.db import IntegrityError, models, transaction
@@ -161,7 +161,52 @@ DISPLAY_SCHEDULE_DAYS = 21
 TEACHER_DASHBOARD_DAYS = 21
 BOOKING_OPEN_DELTA = timedelta(days=7)
 DEFAULT_CLASS_CAPACITY = 8
+SAN_MIGUEL_CAPACITY = 5
+SAN_MIGUEL_LAUNCH_DATE = date(2026, 12, 9)
 WEEKDAYS_ES_LIST = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
+
+STUDIO_SEDES_META = {
+	"puente_alto": {
+		"code": "puente_alto",
+		"label": "Puente Alto",
+		"full_label": "Sede Puente Alto",
+		"address": "Av. Concha y Toro 3346, Local 41 (4to Piso), Puente Alto",
+		"metro": "Metro Sótero del Río",
+		"capacity": DEFAULT_CLASS_CAPACITY,
+		"machines_label": "8 máquinas Reformer",
+		"launch_note": "",
+	},
+	"san_miguel": {
+		"code": "san_miguel",
+		"label": "San Miguel",
+		"full_label": "Sede San Miguel",
+		"address": "Fernando Lazcano 1496-A, 2do Piso, San Miguel",
+		"metro": "Metro El Llano (Línea 2)",
+		"capacity": SAN_MIGUEL_CAPACITY,
+		"machines_label": "5 máquinas Reformer",
+		"launch_note": "Apertura Miércoles 09/12",
+	},
+}
+
+
+def _normalize_sede(value, default="puente_alto"):
+	clean = (str(value or "").strip().lower())
+	if clean in STUDIO_SEDES_META:
+		return clean
+	return default if default in STUDIO_SEDES_META else "puente_alto"
+
+
+def _get_sede_capacity(sede):
+	return SAN_MIGUEL_CAPACITY if _normalize_sede(sede) == "san_miguel" else DEFAULT_CLASS_CAPACITY
+
+
+def _get_sede_meta(sede):
+	return STUDIO_SEDES_META[_normalize_sede(sede)]
+
+
+def _get_other_sede_meta(sede):
+	other = "puente_alto" if _normalize_sede(sede) == "san_miguel" else "san_miguel"
+	return STUDIO_SEDES_META[other]
 
 def _get_spanish_weekday(date_obj):
 	return WEEKDAYS_ES_LIST[date_obj.weekday()]
@@ -244,6 +289,76 @@ STUDIO_SLOT_TIMES = {
 		(time(13, 10), time(14, 0)),
 	),
 }
+
+SAN_MIGUEL_SLOT_TIMES = {
+	# Lunes: AM 07:10–12:00, PM 17:10–21:00
+	0: (
+		(time(7, 10), time(8, 0)),
+		(time(8, 10), time(9, 0)),
+		(time(9, 10), time(10, 0)),
+		(time(10, 10), time(11, 0)),
+		(time(11, 10), time(12, 0)),
+		(time(17, 10), time(18, 0)),
+		(time(18, 10), time(19, 0)),
+		(time(19, 10), time(20, 0)),
+		(time(20, 10), time(21, 0)),
+	),
+	# Martes: AM 08:10–12:00, PM 17:10–21:00
+	1: (
+		(time(8, 10), time(9, 0)),
+		(time(9, 10), time(10, 0)),
+		(time(10, 10), time(11, 0)),
+		(time(11, 10), time(12, 0)),
+		(time(17, 10), time(18, 0)),
+		(time(18, 10), time(19, 0)),
+		(time(19, 10), time(20, 0)),
+		(time(20, 10), time(21, 0)),
+	),
+	# Miércoles: AM 08:10–12:00, PM 17:10–21:00
+	2: (
+		(time(8, 10), time(9, 0)),
+		(time(9, 10), time(10, 0)),
+		(time(10, 10), time(11, 0)),
+		(time(11, 10), time(12, 0)),
+		(time(17, 10), time(18, 0)),
+		(time(18, 10), time(19, 0)),
+		(time(19, 10), time(20, 0)),
+		(time(20, 10), time(21, 0)),
+	),
+	# Jueves: AM 08:10–12:00, PM 17:10–21:00
+	3: (
+		(time(8, 10), time(9, 0)),
+		(time(9, 10), time(10, 0)),
+		(time(10, 10), time(11, 0)),
+		(time(11, 10), time(12, 0)),
+		(time(17, 10), time(18, 0)),
+		(time(18, 10), time(19, 0)),
+		(time(19, 10), time(20, 0)),
+		(time(20, 10), time(21, 0)),
+	),
+	# Viernes: AM 07:10–12:00, PM 16:10–21:00
+	4: (
+		(time(7, 10), time(8, 0)),
+		(time(8, 10), time(9, 0)),
+		(time(9, 10), time(10, 0)),
+		(time(10, 10), time(11, 0)),
+		(time(11, 10), time(12, 0)),
+		(time(16, 10), time(17, 0)),
+		(time(17, 10), time(18, 0)),
+		(time(18, 10), time(19, 0)),
+		(time(19, 10), time(20, 0)),
+		(time(20, 10), time(21, 0)),
+	),
+	# Sábado: 09:10–12:00
+	5: (
+		(time(9, 10), time(10, 0)),
+		(time(10, 10), time(11, 0)),
+		(time(11, 10), time(12, 0)),
+	),
+}
+
+SAN_MIGUEL_OPEN_HOUSE_START = date(2026, 12, 9)
+SAN_MIGUEL_OPEN_HOUSE_END = date(2026, 12, 12)
 ACTIVE_SINGLE_CLASS_STATUSES = (
 	SingleClassBookingStatus.PENDING,
 	SingleClassBookingStatus.CONFIRMED,
@@ -638,10 +753,11 @@ def _get_week_bounds_from_datetime(value):
 	return week_start, week_end
 
 
-def _generate_day_slots(day):
+def _generate_day_slots(day, sede="puente_alto"):
 	if holidays_cl.is_holiday(day) or day.weekday() == 6:
 		return
-	for start_time, end_time in STUDIO_SLOT_TIMES.get(day.weekday(), ()):
+	slot_map = SAN_MIGUEL_SLOT_TIMES if _normalize_sede(sede) == "san_miguel" else STUDIO_SLOT_TIMES
+	for start_time, end_time in slot_map.get(day.weekday(), ()):
 		yield _combine_local_datetime(day, start_time), _combine_local_datetime(day, end_time)
 
 
@@ -651,6 +767,8 @@ def _get_teacher_display_for_session(class_session, teachers=None, monthly_shift
 	if shift_kind is None:
 		return "Profesora por confirmar"
 
+	session_sede = _normalize_sede(getattr(class_session, "sede", "puente_alto"))
+
 	if monthly_shifts is not None:
 		matching_shifts = [
 			s for s in monthly_shifts
@@ -658,9 +776,15 @@ def _get_teacher_display_for_session(class_session, teachers=None, monthly_shift
 		]
 		if matching_shifts and teachers is not None:
 			teacher_ids = {s.teacher_id for s in matching_shifts}
-			matching_teachers = [t for t in teachers if t.id in teacher_ids]
+			matching_teachers = [
+				t for t in teachers
+				if t.id in teacher_ids and _normalize_sede(getattr(t, "sede_preferencia", "puente_alto")) == session_sede
+			]
 		elif matching_shifts:
-			matching_teachers = [s.teacher for s in matching_shifts if getattr(s, "teacher", None)]
+			matching_teachers = [
+				s.teacher for s in matching_shifts
+				if getattr(s, "teacher", None) and _normalize_sede(getattr(s.teacher, "sede_preferencia", "puente_alto")) == session_sede
+			]
 		else:
 			matching_teachers = []
 	else:
@@ -668,18 +792,24 @@ def _get_teacher_display_for_session(class_session, teachers=None, monthly_shift
 			TeacherMonthlyShift.objects.filter(
 				year=local_start.year,
 				month=local_start.month,
-				shift_kind=shift_kind
+				shift_kind=shift_kind,
+				teacher__sede_preferencia=session_sede,
 			).select_related("teacher")
 		)
 		matching_teachers = [s.teacher for s in matching_shifts if getattr(s, "teacher", None)]
 
-	if shift_kind in (TeacherShiftKind.AM, "am"):
+	# Regla específica de profesoras AM aplica únicamente a Sede Puente Alto
+	if session_sede == "puente_alto" and shift_kind in (TeacherShiftKind.AM, "am"):
 		weekday = local_start.weekday()
+		sede_teachers = [
+			t for t in (teachers or [])
+			if _normalize_sede(getattr(t, "sede_preferencia", "puente_alto")) == "puente_alto"
+		]
 		# Lunes (0), Jueves (3) y Viernes (4) -> Profesora Isidora Montero (no considerando al profesor Benjamín)
 		if weekday in (0, 3, 4):
 			isidora_teacher = next((t for t in matching_teachers if "isidor" in (t.get_full_name() or t.email).lower()), None)
-			if not isidora_teacher and teachers:
-				isidora_teacher = next((t for t in teachers if "isidor" in (t.get_full_name() or t.email).lower()), None)
+			if not isidora_teacher and sede_teachers:
+				isidora_teacher = next((t for t in sede_teachers if "isidor" in (t.get_full_name() or t.email).lower()), None)
 			if isidora_teacher:
 				return isidora_teacher.get_full_name() or isidora_teacher.email
 			return "Isidora Montero"
@@ -693,10 +823,10 @@ def _get_teacher_display_for_session(class_session, teachers=None, monthly_shift
 				),
 				None,
 			)
-			if not francisca_teacher and teachers:
+			if not francisca_teacher and sede_teachers:
 				francisca_teacher = next(
 					(
-						t for t in teachers
+						t for t in sede_teachers
 						if "francisc" in (t.get_full_name() or t.email).lower()
 						or "beltr" in (t.get_full_name() or t.email).lower()
 					),
@@ -765,6 +895,10 @@ def _get_teacher_monthly_shift_set(teacher, year_month_pairs=None):
 
 
 def _teacher_has_access_to_session(teacher, class_session, monthly_shift_set=None):
+	teacher_sede = _normalize_sede(getattr(teacher, "sede_preferencia", "puente_alto"))
+	session_sede = _normalize_sede(getattr(class_session, "sede", "puente_alto"))
+	if teacher_sede != session_sede:
+		return False
 	shift_key = _get_teacher_month_key_from_session(class_session)
 	if shift_key is None:
 		return False
@@ -905,9 +1039,10 @@ def _build_teacher_month_metrics(teacher, target_month=None, prefetch_data=None)
 	}
 
 
-def _build_teacher_schedule_context(teacher, selected_session_id=None, selected_month=None):
+def _build_teacher_schedule_context(teacher, selected_session_id=None, selected_month=None, sede="puente_alto"):
+	sede = _normalize_sede(sede)
 	today = timezone.localdate()
-	_ensure_schedule_sessions(today, TEACHER_DASHBOARD_DAYS)
+	_ensure_schedule_sessions(today, TEACHER_DASHBOARD_DAYS, sede=sede)
 	window_start = _to_session_storage_datetime(_combine_local_datetime(today, time(0, 0)))
 	window_end = _to_session_storage_datetime(
 		_combine_local_datetime(today + timedelta(days=TEACHER_DASHBOARD_DAYS), time(0, 0))
@@ -933,7 +1068,7 @@ def _build_teacher_schedule_context(teacher, selected_session_id=None, selected_
 	monthly_shift_set = _get_teacher_monthly_shift_set(teacher, year_month_pairs=year_month_pairs)
 	sessions = [
 		session
-		for session in ClassSession.objects.filter(starts_at__gte=window_start, starts_at__lt=window_end).order_by("starts_at")
+		for session in ClassSession.objects.filter(sede=sede, starts_at__gte=window_start, starts_at__lt=window_end).order_by("starts_at")
 		if _teacher_has_access_to_session(teacher, session, monthly_shift_set=monthly_shift_set)
 	]
 	capacity_maps = _get_capacity_maps(sessions)
@@ -952,7 +1087,7 @@ def _build_teacher_schedule_context(teacher, selected_session_id=None, selected_
 	for session in sessions:
 		local_start = _get_session_local_datetime(session.starts_at)
 		local_end = _get_session_local_datetime(session.ends_at)
-		if not _is_valid_schedule_slot(local_start, local_end):
+		if not _is_valid_schedule_slot(local_start, local_end, sede=session.sede):
 			continue
 		day_key = local_start.date()
 		if not schedule_days or schedule_days[-1]["date"] != day_key:
@@ -1088,29 +1223,38 @@ def _build_teacher_schedule_context(teacher, selected_session_id=None, selected_
 		"selected_teacher_stats": selected_stats,
 		"teacher_month_metrics": _build_teacher_month_metrics(teacher, target_month=selected_month_start),
 		"teacher_shift_choices": TeacherShiftKind.choices,
+		"selected_sede": sede,
+		"selected_sede_meta": _get_sede_meta(sede),
+		"sede_list": [STUDIO_SEDES_META["puente_alto"], STUDIO_SEDES_META["san_miguel"]],
 	}
 
 
-def _is_valid_schedule_slot(starts_at_local, ends_at_local):
-	for expected_start, expected_end in _generate_day_slots(starts_at_local.date()):
+def _is_valid_schedule_slot(starts_at_local, ends_at_local, sede="puente_alto"):
+	if _normalize_sede(sede) == "san_miguel" and starts_at_local.date() < SAN_MIGUEL_LAUNCH_DATE:
+		return False
+	for expected_start, expected_end in _generate_day_slots(starts_at_local.date(), sede=sede):
 		if starts_at_local == expected_start and ends_at_local == expected_end:
 			return True
 	return False
 
 
-def _ensure_schedule_sessions(start_date, total_days):
-	cache_key = f"ensure_sessions_{start_date}_{total_days}_v6"
+def _ensure_schedule_sessions(start_date, total_days, sede="puente_alto"):
+	sede = _normalize_sede(sede)
+	cache_key = f"ensure_sessions_{sede}_{start_date}_{total_days}_v8"
 	if cache.get(cache_key):
 		return
 
+	sede_capacity = _get_sede_capacity(sede)
 	expected_sessions = {}
 	for day_offset in range(total_days):
 		target_date = start_date + timedelta(days=day_offset)
-		for starts_at, ends_at in _generate_day_slots(target_date):
+		if sede == "san_miguel" and target_date < SAN_MIGUEL_LAUNCH_DATE:
+			continue
+		for starts_at, ends_at in _generate_day_slots(target_date, sede=sede):
 			storage_start = _to_session_storage_datetime(starts_at)
 			expected_sessions[storage_start] = {
 				"ends_at": _to_session_storage_datetime(ends_at),
-				"capacidad_maxima": DEFAULT_CLASS_CAPACITY,
+				"capacidad_maxima": sede_capacity,
 			}
 
 	if not expected_sessions:
@@ -1119,74 +1263,75 @@ def _ensure_schedule_sessions(start_date, total_days):
 	window_start = min(expected_sessions.keys())
 	window_end = max(expected_sessions.keys()) + timedelta(seconds=1)
 
-	# Update existing sessions to match the new times in place, preserving DB data and IDs
-	for session in ClassSession.objects.filter(starts_at__gte=window_start, starts_at__lt=window_end):
-		local_start = _get_session_local_datetime(session.starts_at)
-		t = local_start.time()
-		day = local_start.date()
-		new_start_local = None
-		new_end_local = None
-		if local_start.weekday() < 5:  # Weekday
-			if t == time(8, 0):
-				new_start_local = _combine_local_datetime(day, time(8, 10))
-				new_end_local = _combine_local_datetime(day, time(9, 0))
-			elif t == time(9, 0):
-				new_start_local = _combine_local_datetime(day, time(9, 10))
-				new_end_local = _combine_local_datetime(day, time(10, 0))
-			elif t == time(10, 0):
-				new_start_local = _combine_local_datetime(day, time(10, 10))
-				new_end_local = _combine_local_datetime(day, time(11, 0))
-			elif t == time(11, 0):
-				new_start_local = _combine_local_datetime(day, time(11, 10))
-				new_end_local = _combine_local_datetime(day, time(12, 0))
-			elif t == time(16, 0):
-				new_start_local = _combine_local_datetime(day, time(16, 10))
-				new_end_local = _combine_local_datetime(day, time(17, 0))
-			elif t == time(17, 0):
-				new_start_local = _combine_local_datetime(day, time(17, 10))
-				new_end_local = _combine_local_datetime(day, time(18, 0))
-			elif t == time(18, 0):
-				new_start_local = _combine_local_datetime(day, time(18, 10))
-				new_end_local = _combine_local_datetime(day, time(19, 0))
-			elif t == time(19, 0):
-				new_start_local = _combine_local_datetime(day, time(19, 10))
-				new_end_local = _combine_local_datetime(day, time(20, 0))
-			elif t == time(20, 0):
-				new_start_local = _combine_local_datetime(day, time(20, 10))
-				new_end_local = _combine_local_datetime(day, time(21, 0))
-		elif local_start.weekday() == 5:  # Saturday
-			if t in {time(9, 0), time(9, 10)}:
-				if t != time(9, 10) or session.ends_at.time() != time(10, 0):
+	# Update existing Puente Alto sessions to match the new times in place, preserving DB data and IDs
+	if sede == "puente_alto":
+		for session in ClassSession.objects.filter(sede=sede, starts_at__gte=window_start, starts_at__lt=window_end):
+			local_start = _get_session_local_datetime(session.starts_at)
+			t = local_start.time()
+			day = local_start.date()
+			new_start_local = None
+			new_end_local = None
+			if local_start.weekday() < 5:  # Weekday
+				if t == time(8, 0):
+					new_start_local = _combine_local_datetime(day, time(8, 10))
+					new_end_local = _combine_local_datetime(day, time(9, 0))
+				elif t == time(9, 0):
 					new_start_local = _combine_local_datetime(day, time(9, 10))
 					new_end_local = _combine_local_datetime(day, time(10, 0))
-			elif t in {time(10, 0), time(10, 10)}:
-				if t != time(10, 10) or session.ends_at.time() != time(11, 0):
+				elif t == time(10, 0):
 					new_start_local = _combine_local_datetime(day, time(10, 10))
 					new_end_local = _combine_local_datetime(day, time(11, 0))
-			elif t in {time(11, 0), time(11, 10)}:
-				if t != time(11, 10) or session.ends_at.time() != time(12, 0):
+				elif t == time(11, 0):
 					new_start_local = _combine_local_datetime(day, time(11, 10))
 					new_end_local = _combine_local_datetime(day, time(12, 0))
-			elif t in {time(12, 0), time(12, 10)}:
-				if t != time(12, 10) or session.ends_at.time() != time(13, 0):
-					new_start_local = _combine_local_datetime(day, time(12, 10))
-					new_end_local = _combine_local_datetime(day, time(13, 0))
-			elif t in {time(13, 0), time(13, 10)}:
-				if t != time(13, 10) or session.ends_at.time() != time(14, 0):
-					new_start_local = _combine_local_datetime(day, time(13, 10))
-					new_end_local = _combine_local_datetime(day, time(14, 0))
+				elif t == time(16, 0):
+					new_start_local = _combine_local_datetime(day, time(16, 10))
+					new_end_local = _combine_local_datetime(day, time(17, 0))
+				elif t == time(17, 0):
+					new_start_local = _combine_local_datetime(day, time(17, 10))
+					new_end_local = _combine_local_datetime(day, time(18, 0))
+				elif t == time(18, 0):
+					new_start_local = _combine_local_datetime(day, time(18, 10))
+					new_end_local = _combine_local_datetime(day, time(19, 0))
+				elif t == time(19, 0):
+					new_start_local = _combine_local_datetime(day, time(19, 10))
+					new_end_local = _combine_local_datetime(day, time(20, 0))
+				elif t == time(20, 0):
+					new_start_local = _combine_local_datetime(day, time(20, 10))
+					new_end_local = _combine_local_datetime(day, time(21, 0))
+			elif local_start.weekday() == 5:  # Saturday
+				if t in {time(9, 0), time(9, 10)}:
+					if t != time(9, 10) or session.ends_at.time() != time(10, 0):
+						new_start_local = _combine_local_datetime(day, time(9, 10))
+						new_end_local = _combine_local_datetime(day, time(10, 0))
+				elif t in {time(10, 0), time(10, 10)}:
+					if t != time(10, 10) or session.ends_at.time() != time(11, 0):
+						new_start_local = _combine_local_datetime(day, time(10, 10))
+						new_end_local = _combine_local_datetime(day, time(11, 0))
+				elif t in {time(11, 0), time(11, 10)}:
+					if t != time(11, 10) or session.ends_at.time() != time(12, 0):
+						new_start_local = _combine_local_datetime(day, time(11, 10))
+						new_end_local = _combine_local_datetime(day, time(12, 0))
+				elif t in {time(12, 0), time(12, 10)}:
+					if t != time(12, 10) or session.ends_at.time() != time(13, 0):
+						new_start_local = _combine_local_datetime(day, time(12, 10))
+						new_end_local = _combine_local_datetime(day, time(13, 0))
+				elif t in {time(13, 0), time(13, 10)}:
+					if t != time(13, 10) or session.ends_at.time() != time(14, 0):
+						new_start_local = _combine_local_datetime(day, time(13, 10))
+						new_end_local = _combine_local_datetime(day, time(14, 0))
 
-		if new_start_local and new_end_local:
-			session.starts_at = _to_session_storage_datetime(new_start_local)
-			session.ends_at = _to_session_storage_datetime(new_end_local)
-			try:
-				session.save(update_fields=["starts_at", "ends_at", "updated_at"])
-			except Exception:
-				pass
+			if new_start_local and new_end_local:
+				session.starts_at = _to_session_storage_datetime(new_start_local)
+				session.ends_at = _to_session_storage_datetime(new_end_local)
+				try:
+					session.save(update_fields=["starts_at", "ends_at", "updated_at"])
+				except Exception:
+					pass
 
 	existing_sessions = {
 		_normalize_session_storage_datetime(session.starts_at): session
-		for session in ClassSession.objects.filter(starts_at__gte=window_start, starts_at__lt=window_end)
+		for session in ClassSession.objects.filter(sede=sede, starts_at__gte=window_start, starts_at__lt=window_end)
 	}
 
 	sessions_to_create = []
@@ -1196,6 +1341,7 @@ def _ensure_schedule_sessions(start_date, total_days):
 		if existing_session is None:
 			sessions_to_create.append(
 				ClassSession(
+					sede=sede,
 					starts_at=storage_start,
 					ends_at=session_data["ends_at"],
 					capacidad_maxima=session_data["capacidad_maxima"],
@@ -1530,15 +1676,16 @@ def export_teacher_hours_excel(request):
 	return response
 
 
-def _build_schedule_context(user, active_plan_request):
+def _build_schedule_context(user, active_plan_request, sede=None):
+	sede = _normalize_sede(sede or getattr(user, "sede_preferencia", "puente_alto"))
 	today = timezone.localdate()
 	week_start_date = _get_calendar_navigation_start_date(today)
-	_ensure_schedule_sessions(week_start_date, 14)
+	_ensure_schedule_sessions(week_start_date, 14, sede=sede)
 	window_start = _to_session_storage_datetime(_combine_local_datetime(week_start_date, time(0, 0)))
 	window_end = _to_session_storage_datetime(_combine_local_datetime(week_start_date + timedelta(days=14), time(0, 0)))
 	now = timezone.now()
 	sessions = list(
-		ClassSession.objects.filter(starts_at__gte=window_start, starts_at__lt=window_end)
+		ClassSession.objects.filter(sede=sede, starts_at__gte=window_start, starts_at__lt=window_end)
 		.order_by("starts_at")
 	)
 	capacity_maps = _get_capacity_maps(sessions)
@@ -1567,7 +1714,7 @@ def _build_schedule_context(user, active_plan_request):
 		local_start = _get_session_local_datetime(session.starts_at)
 		local_end = _get_session_local_datetime(session.ends_at)
 		is_booked = session.id in user_reservations_by_session
-		if not _is_valid_schedule_slot(local_start, local_end) and not is_booked:
+		if not _is_valid_schedule_slot(local_start, local_end, sede=session.sede) and not is_booked:
 			continue
 		day_key = local_start.date()
 		if not schedule_days or schedule_days[-1]["date"] != day_key:
@@ -1584,7 +1731,7 @@ def _build_schedule_context(user, active_plan_request):
 		total_reservations = capacity_maps["total_by_session"][session.id]
 		if can_book and not is_booked and total_reservations >= session.capacidad_maxima:
 			can_book = False
-			blocked_reason = "Este bloque ya completo sus 8 cupos."
+			blocked_reason = f"Este bloque ya completó sus {session.capacidad_maxima} cupos."
 
 		schedule_days[-1]["slots"].append(
 			{
@@ -1613,10 +1760,22 @@ def _build_schedule_context(user, active_plan_request):
 		)
 
 	calendar_weeks = _build_calendar_weeks(schedule_days)[:2]
+	default_week_idx = _get_default_calendar_week_index(calendar_weeks)
+	if calendar_weeks and not calendar_weeks[default_week_idx]["days"]:
+		for idx, w in enumerate(calendar_weeks):
+			if w["days"]:
+				default_week_idx = idx
+				break
+
 	return {
+		"selected_sede": sede,
+		"selected_sede_meta": _get_sede_meta(sede),
+		"other_sede_meta": _get_other_sede_meta(sede),
+		"sede_list": [STUDIO_SEDES_META["puente_alto"], STUDIO_SEDES_META["san_miguel"]],
+		"san_miguel_launch_date": SAN_MIGUEL_LAUNCH_DATE,
 		"schedule_days": schedule_days,
 		"calendar_weeks": calendar_weeks,
-		"default_calendar_week_index": _get_default_calendar_week_index(calendar_weeks),
+		"default_calendar_week_index": default_week_idx,
 		"plan_total_limit": plan_total_limit,
 		"plan_bonus_count": plan_bonus_count,
 		"plan_used_count": plan_used_count,
@@ -1629,35 +1788,47 @@ def _build_schedule_context(user, active_plan_request):
 def _format_session_label(class_session):
 	local_start = _get_session_local_datetime(class_session.starts_at)
 	local_end = _get_session_local_datetime(class_session.ends_at)
-	return f"{local_start.strftime('%d/%m/%Y')} de {local_start.strftime('%H:%M')} a {local_end.strftime('%H:%M')}"
+	return f"Sede {class_session.sede_label} · {local_start.strftime('%d/%m/%Y')} de {local_start.strftime('%H:%M')} a {local_end.strftime('%H:%M')}"
 
 
-def _build_public_single_class_context(selected_session_id=None, booking_form=None, tipo_clase="prueba"):
+def _build_public_single_class_context(selected_session_id=None, booking_form=None, tipo_clase="prueba", sede=None):
+	sede_selected = sede in STUDIO_SEDES_META
+	effective_sede = _normalize_sede(sede) if sede_selected else "puente_alto"
 	today = timezone.localdate()
 	week_start_date = _get_calendar_navigation_start_date(today)
-	_ensure_schedule_sessions(week_start_date, 14)
+	if sede_selected:
+		_ensure_schedule_sessions(week_start_date, 14, sede=effective_sede)
 	window_start = _to_session_storage_datetime(_combine_local_datetime(week_start_date, time(0, 0)))
 	window_end = _to_session_storage_datetime(_combine_local_datetime(week_start_date + timedelta(days=14), time(0, 0)))
 	now = timezone.now()
-	sessions = list(
-		ClassSession.objects.filter(starts_at__gte=window_start, starts_at__lt=window_end)
-		.order_by("starts_at")
+	sessions = (
+		list(
+			ClassSession.objects.filter(sede=effective_sede, starts_at__gte=window_start, starts_at__lt=window_end)
+			.order_by("starts_at")
+		)
+		if sede_selected
+		else []
 	)
 	capacity_maps = _get_capacity_maps(sessions)
 	schedule_days = []
 	selected_session = next((session for session in sessions if session.id == selected_session_id), None)
 	
 	is_trial = (tipo_clase == "prueba")
+	is_gratis = (tipo_clase == "gratis")
 	allow_pm_trials = (SystemSetting.get_setting("allow_pm_trial_classes", "false").lower() == "true")
 	if selected_session and is_trial and not allow_pm_trials:
 		sel_start = _get_session_local_datetime(selected_session.starts_at)
 		if sel_start.weekday() < 5 and sel_start.time() >= time(12, 0):
 			selected_session = None
+	if selected_session and is_gratis:
+		sel_start = _get_session_local_datetime(selected_session.starts_at)
+		if effective_sede != "san_miguel" or not (SAN_MIGUEL_OPEN_HOUSE_START <= sel_start.date() <= SAN_MIGUEL_OPEN_HOUSE_END):
+			selected_session = None
 
 	for session in sessions:
 		local_start = _get_session_local_datetime(session.starts_at)
 		local_end = _get_session_local_datetime(session.ends_at)
-		if not _is_valid_schedule_slot(local_start, local_end):
+		if not _is_valid_schedule_slot(local_start, local_end, sede=session.sede):
 			continue
 		day_key = local_start.date()
 		if not schedule_days or schedule_days[-1]["date"] != day_key:
@@ -1673,12 +1844,20 @@ def _build_public_single_class_context(selected_session_id=None, booking_form=No
 		total_reservations = capacity_maps["total_by_session"][session.id]
 		if can_book and total_reservations >= session.capacidad_maxima:
 			can_book = False
-			blocked_reason = "Este bloque ya completo sus 8 cupos."
+			blocked_reason = f"Este bloque ya completó sus {session.capacidad_maxima} cupos."
 
 		if is_trial and not allow_pm_trials:
 			if local_start.weekday() < 5 and local_start.time() >= time(12, 0):
 				can_book = False
 				blocked_reason = "Clase de prueba ($5.000) sólo disponible en horario AM y Sábados."
+
+		if is_gratis:
+			if effective_sede != "san_miguel":
+				can_book = False
+				blocked_reason = "Puertas Abiertas ($0) es exclusivo de Sede San Miguel."
+			elif not (SAN_MIGUEL_OPEN_HOUSE_START <= local_start.date() <= SAN_MIGUEL_OPEN_HOUSE_END):
+				can_book = False
+				blocked_reason = "Puertas Abiertas disponible solo del 09/12 al 12/12."
 
 		schedule_days[-1]["slots"].append(
 			{
@@ -1699,26 +1878,48 @@ def _build_public_single_class_context(selected_session_id=None, booking_form=No
 		)
 
 	calendar_weeks = _build_calendar_weeks(schedule_days)[:2]
+	default_week_idx = _get_default_calendar_week_index(calendar_weeks)
+	if calendar_weeks and not calendar_weeks[default_week_idx]["days"]:
+		for idx, w in enumerate(calendar_weeks):
+			if w["days"]:
+				default_week_idx = idx
+				break
 	initial_data = {"tipo_clase": tipo_clase}
 	if selected_session:
 		initial_data["session_id"] = selected_session.id
 
 	is_trial = (tipo_clase == "prueba")
-	class_title = "Clase de Prueba" if is_trial else "Clase Suelta"
-	class_price = 5000 if is_trial else 9990
-	class_description = (
-		"Primera clase de prueba para conocer nuestro estudio ($5.000, 1 por persona)."
-		if is_trial
-		else "Clase individual suelta para asistir cuando quieras ($9.990)."
+	is_gratis = (tipo_clase == "gratis")
+	if is_gratis:
+		class_title = "Clase Gratis · Puertas Abiertas"
+		class_price = 0
+		class_description = "Puertas Abiertas Sede San Miguel del 09/12 al 12/12 (1 clase gratis por persona · grupos de 5 personas por clase)."
+	elif is_trial:
+		class_title = "Clase de Prueba"
+		class_price = 5000
+		class_description = "Primera clase de prueba para conocer nuestro estudio ($5.000, 1 por persona)."
+	else:
+		class_title = "Clase Suelta"
+		class_price = 9990
+		class_description = "Clase individual suelta para asistir cuando quieras ($9.990)."
+
+	computed_week_index = _get_default_calendar_week_index(
+		calendar_weeks,
+		preferred_session_id=selected_session.id if selected_session else None,
 	)
+	if calendar_weeks and not calendar_weeks[computed_week_index]["days"]:
+		computed_week_index = default_week_idx
 
 	context = {
+		"sede_selected": sede_selected,
+		"selected_sede": effective_sede if sede_selected else "",
+		"selected_sede_meta": _get_sede_meta(effective_sede),
+		"other_sede_meta": _get_other_sede_meta(effective_sede),
+		"sede_list": [STUDIO_SEDES_META["puente_alto"], STUDIO_SEDES_META["san_miguel"]],
+		"san_miguel_launch_date": SAN_MIGUEL_LAUNCH_DATE,
 		"schedule_days": schedule_days,
 		"calendar_weeks": calendar_weeks,
-		"default_calendar_week_index": _get_default_calendar_week_index(
-			calendar_weeks,
-			preferred_session_id=selected_session.id if selected_session else None,
-		),
+		"default_calendar_week_index": computed_week_index,
 		"selected_single_class_session": selected_session,
 		"selected_single_class_session_local_start": _get_session_local_datetime(selected_session.starts_at) if selected_session else None,
 		"selected_single_class_session_local_end": _get_session_local_datetime(selected_session.ends_at) if selected_session else None,
@@ -1727,6 +1928,7 @@ def _build_public_single_class_context(selected_session_id=None, booking_form=No
 		),
 		"tipo_clase": tipo_clase,
 		"is_trial": is_trial,
+		"is_gratis": is_gratis,
 		"class_title": class_title,
 		"class_price": class_price,
 		"class_description": class_description,
@@ -1867,6 +2069,10 @@ def student_dashboard(request):
 @student_required
 def student_schedule(request):
 	active_plan_request = _get_active_plan_request(request.user)
+	sede = _normalize_sede(
+		request.GET.get("sede") or request.POST.get("sede") or getattr(request.user, "sede_preferencia", "puente_alto")
+	)
+	schedule_redirect_url = f"{reverse('core:student_schedule')}?sede={sede}"
 
 	if request.method == "POST":
 		action = request.POST.get("action")
@@ -1876,10 +2082,12 @@ def student_schedule(request):
 				try:
 					with transaction.atomic():
 						class_session = ClassSession.objects.select_for_update().get(pk=reservation_form.cleaned_data["session_id"])
+						sede = _normalize_sede(class_session.sede)
+						schedule_redirect_url = f"{reverse('core:student_schedule')}?sede={sede}"
 						can_book, blocked_reason = _plan_allows_booking(active_plan_request, class_session)
 						if not can_book:
 							messages.error(request, blocked_reason)
-							return redirect("core:student_schedule")
+							return redirect(schedule_redirect_url)
 
 						existing_reservation = ClassReservation.objects.filter(
 							class_session=class_session,
@@ -1887,13 +2095,13 @@ def student_schedule(request):
 						).first()
 						if existing_reservation is not None:
 							messages.info(request, "Ya estas inscrita en esta clase.")
-							return redirect("core:student_schedule")
+							return redirect(schedule_redirect_url)
 
 						allowed_total = _get_plan_total_class_limit(active_plan_request) + _get_plan_bonus_class_count(request.user, active_plan_request)
 						used_total = _get_plan_used_class_count(request.user, active_plan_request)
 						if used_total >= allowed_total:
 							messages.error(request, "Ya alcanzaste el maximo total de clases disponibles para tu plan vigente.")
-							return redirect("core:student_schedule")
+							return redirect(schedule_redirect_url)
 
 						current_reservations = (
 							ClassReservation.objects.filter(class_session=class_session).count()
@@ -1903,8 +2111,8 @@ def student_schedule(request):
 							).count()
 						)
 						if current_reservations >= class_session.capacidad_maxima:
-							messages.error(request, "Este bloque ya completo sus 8 cupos disponibles.")
-							return redirect("core:student_schedule")
+							messages.error(request, f"Este bloque ya completó sus {class_session.capacidad_maxima} cupos disponibles.")
+							return redirect(schedule_redirect_url)
 
 						ClassReservation.objects.create(
 							class_session=class_session,
@@ -1929,8 +2137,11 @@ def student_schedule(request):
 								payment_link=payment_link,
 							)
 
-						messages.success(request, "Tu clase quedo reservada correctamente.")
-						return redirect("core:student_schedule")
+						messages.success(
+							request,
+							f"Tu clase en Sede {class_session.sede_label} ({_format_session_label(class_session)}) quedó reservada correctamente.",
+						)
+						return redirect(schedule_redirect_url)
 				except IntegrityError:
 					messages.error(request, "No fue posible completar la reserva. Intenta nuevamente.")
 			else:
@@ -1946,6 +2157,8 @@ def student_schedule(request):
 						.select_related("class_session")
 						.get(pk=reservation_id, user=request.user)
 					)
+					sede = _normalize_sede(reservation.class_session.sede)
+					schedule_redirect_url = f"{reverse('core:student_schedule')}?sede={sede}"
 					if _get_session_local_datetime(reservation.class_session.starts_at) <= timezone.now():
 						messages.error(request, "No puedes eliminar una clase que ya comenzo.")
 					else:
@@ -1953,12 +2166,12 @@ def student_schedule(request):
 						messages.success(request, "La clase fue eliminada de tu agenda.")
 			except (ClassReservation.DoesNotExist, ValueError, TypeError):
 				messages.error(request, "No encontramos la reserva que intentas eliminar.")
-			return redirect("core:student_schedule")
+			return redirect(schedule_redirect_url)
 
 	context = {
 		"active_plan_request": active_plan_request,
 	}
-	context.update(_build_schedule_context(request.user, active_plan_request))
+	context.update(_build_schedule_context(request.user, active_plan_request, sede=sede))
 	return render(request, "core/dashboards/schedule.html", context)
 
 
@@ -1970,8 +2183,17 @@ def public_single_class_booking(request):
 		selected_session_id = None
 
 	tipo_clase = request.GET.get("tipo", "prueba").strip().lower()
-	if tipo_clase not in {"prueba", "suelta"}:
+	if tipo_clase not in {"prueba", "suelta", "gratis"}:
 		tipo_clase = "prueba"
+
+	raw_sede = (request.GET.get("sede") or request.POST.get("sede") or "").strip().lower()
+	sede = raw_sede if raw_sede in STUDIO_SEDES_META else None
+	if sede is None and tipo_clase == "gratis":
+		sede = "san_miguel"
+	if sede is None and selected_session_id:
+		existing_sess = ClassSession.objects.filter(pk=selected_session_id).first()
+		if existing_sess:
+			sede = _normalize_sede(existing_sess.sede)
 
 	if request.method == "POST":
 		booking_form = SingleClassPublicBookingForm(request.POST, request.FILES)
@@ -1980,10 +2202,11 @@ def public_single_class_booking(request):
 			try:
 				with transaction.atomic():
 					class_session = ClassSession.objects.select_for_update().get(pk=booking_form.cleaned_data["session_id"])
+					sede = _normalize_sede(class_session.sede)
 					can_book, blocked_reason = _booking_window_allows_session(class_session)
 					if not can_book:
 						messages.error(request, blocked_reason)
-						return redirect(f"{reverse('core:public_single_class_booking')}?tipo={tipo_clase}")
+						return redirect(f"{reverse('core:public_single_class_booking')}?tipo={tipo_clase}&sede={sede}")
 
 					total_reservations = (
 						ClassReservation.objects.filter(class_session=class_session).count()
@@ -1993,12 +2216,23 @@ def public_single_class_booking(request):
 						).count()
 					)
 					if total_reservations >= class_session.capacidad_maxima:
-						messages.error(request, "Este bloque ya completo sus 8 cupos disponibles.")
-						return redirect(f"{reverse('core:public_single_class_booking')}?tipo={tipo_clase}")
+						messages.error(request, f"Este bloque ya completó sus {class_session.capacidad_maxima} cupos disponibles.")
+						return redirect(f"{reverse('core:public_single_class_booking')}?tipo={tipo_clase}&sede={sede}")
 
 					single_class_booking = booking_form.save()
 					full_student_name = f"{single_class_booking.nombre} {single_class_booking.apellido or ''}".strip()
-					if single_class_booking.metodo_pago == PaymentMethod.COUPON:
+					if single_class_booking.tipo_clase == "gratis":
+						send_single_class_confirmed_email(
+							single_class_booking.email,
+							full_student_name,
+							_format_session_label(class_session),
+							class_type_name="Clase Gratis Puertas Abiertas San Miguel (09/12–12/12)",
+						)
+						messages.success(
+							request,
+							f"¡Tu Clase Gratis de Puertas Abiertas en Sede {class_session.sede_label} ({_format_session_label(class_session)}) quedó confirmada!",
+						)
+					elif single_class_booking.metodo_pago == PaymentMethod.COUPON:
 						send_single_class_confirmed_email(
 							single_class_booking.email,
 							full_student_name,
@@ -2007,7 +2241,7 @@ def public_single_class_booking(request):
 						)
 						messages.success(
 							request,
-							f"¡Tu cupón {single_class_booking.codigo_cupon} fue canjeado con éxito! Tu Primera Clase Gratis quedó confirmada inmediatamente.",
+							f"¡Tu cupón {single_class_booking.codigo_cupon} fue canjeado con éxito! Tu Primera Clase Gratis en Sede {class_session.sede_label} quedó confirmada inmediatamente.",
 						)
 					else:
 						class_name = "Clase de Prueba ($5.000)" if single_class_booking.tipo_clase == "prueba" else "Clase Suelta ($9.990)"
@@ -2021,9 +2255,9 @@ def public_single_class_booking(request):
 						msg_type = "clase de prueba ($5.000)" if single_class_booking.tipo_clase == "prueba" else "clase suelta ($9.990)"
 						messages.success(
 							request,
-							f"Tu solicitud de {msg_type} fue recibida. Te enviaremos un correo con la confirmacion de recepcion.",
+							f"Tu solicitud de {msg_type} en Sede {class_session.sede_label} fue recibida. Te enviaremos un correo con la confirmacion de recepcion.",
 						)
-					return redirect(f"{reverse('core:public_single_class_booking')}?tipo={tipo_clase}&single_class=ok")
+					return redirect(f"{reverse('core:public_single_class_booking')}?tipo={tipo_clase}&sede={sede}&single_class=ok")
 			except IntegrityError:
 				messages.error(request, "No fue posible registrar la solicitud. Intenta nuevamente.")
 		selected_session_id = booking_form.data.get("session_id")
@@ -2031,7 +2265,11 @@ def public_single_class_booking(request):
 			selected_session_id = int(selected_session_id) if selected_session_id else None
 		except (TypeError, ValueError):
 			selected_session_id = None
-		if booking_form.data.get("tipo_clase") in {"prueba", "suelta"}:
+		if selected_session_id and sede is None:
+			existing_sess = ClassSession.objects.filter(pk=selected_session_id).first()
+			if existing_sess:
+				sede = _normalize_sede(existing_sess.sede)
+		if booking_form.data.get("tipo_clase") in {"prueba", "suelta", "gratis"}:
 			tipo_clase = booking_form.data.get("tipo_clase")
 	else:
 		booking_form = None
@@ -2039,7 +2277,14 @@ def public_single_class_booking(request):
 	context = {
 		"single_class_success": request.GET.get("single_class") == "ok",
 	}
-	context.update(_build_public_single_class_context(selected_session_id, booking_form=booking_form, tipo_clase=tipo_clase))
+	context.update(
+		_build_public_single_class_context(
+			selected_session_id,
+			booking_form=booking_form,
+			tipo_clase=tipo_clase,
+			sede=sede,
+		)
+	)
 	return render(request, "core/public_single_class_booking.html", context)
 
 
@@ -2191,26 +2436,42 @@ def teacher_dashboard(request):
 				messages.info(request, "No había contenido para guardar en la nota.")
 			return redirect(f"{reverse('core:teacher_dashboard')}?month={selected_month_str}&session={class_session.id}#detalle-clase")
 
+	# Los profesores solo operan en su sede asignada para evitar cruces entre sucursales
+	sede = _normalize_sede(getattr(request.user, "sede_preferencia", "puente_alto"))
 	context = {}
 	context.update(
 		_build_teacher_schedule_context(
 			request.user,
 			selected_session_id=selected_session_id,
 			selected_month=selected_month,
+			sede=sede,
 		)
 	)
 	return render(request, "core/dashboards/teacher.html", context)
 
-def _build_admin_overview_context(selected_month=None):
+def _build_admin_overview_context(selected_month=None, sede_filter="all"):
+	sede_filter = (sede_filter or "all").strip().lower()
+	if sede_filter not in {"all", "puente_alto", "san_miguel"}:
+		sede_filter = "all"
+
 	today = selected_month or timezone.localdate()
 	week_start_date = _get_calendar_navigation_start_date(today)
-	_ensure_schedule_sessions(week_start_date, DISPLAY_SCHEDULE_DAYS)
+	if sede_filter in {"all", "puente_alto"}:
+		_ensure_schedule_sessions(week_start_date, DISPLAY_SCHEDULE_DAYS, sede="puente_alto")
+	if sede_filter in {"all", "san_miguel"}:
+		_ensure_schedule_sessions(week_start_date, DISPLAY_SCHEDULE_DAYS, sede="san_miguel")
 	window_start = _to_session_storage_datetime(_combine_local_datetime(week_start_date, time(0, 0)))
 	window_end = _to_session_storage_datetime(_combine_local_datetime(week_start_date + timedelta(days=DISPLAY_SCHEDULE_DAYS), time(0, 0)))
-	sessions = list(ClassSession.objects.filter(starts_at__gte=window_start, starts_at__lt=window_end).order_by("starts_at"))
+	sessions_qs = ClassSession.objects.filter(starts_at__gte=window_start, starts_at__lt=window_end)
+	if sede_filter != "all":
+		sessions_qs = sessions_qs.filter(sede=sede_filter)
+	sessions = list(sessions_qs.order_by("starts_at"))
 	
-	# Fetch all teachers
-	teachers = list(User.objects.filter(role=UserRole.TEACHER).order_by("nombre", "apellido", "email"))
+	# Fetch teachers (filtered by sede if selected)
+	teachers_qs = User.objects.filter(role=UserRole.TEACHER)
+	if sede_filter != "all":
+		teachers_qs = teachers_qs.filter(sede_preferencia=sede_filter)
+	teachers = list(teachers_qs.order_by("nombre", "apellido", "email"))
 	
 	# Month boundaries
 	month_start = today.replace(day=1)
@@ -2220,7 +2481,10 @@ def _build_admin_overview_context(selected_month=None):
 	window_end_month = _to_session_storage_datetime(_combine_local_datetime(next_month, time(0, 0)))
 	
 	# Pre-fetch monthly data once for ALL teachers and global metrics
-	prefetch_sessions = list(ClassSession.objects.filter(starts_at__gte=window_start_month, starts_at__lt=window_end_month).order_by("starts_at"))
+	prefetch_sessions_qs = ClassSession.objects.filter(starts_at__gte=window_start_month, starts_at__lt=window_end_month)
+	if sede_filter != "all":
+		prefetch_sessions_qs = prefetch_sessions_qs.filter(sede=sede_filter)
+	prefetch_sessions = list(prefetch_sessions_qs.order_by("starts_at"))
 	prefetch_reservations = list(ClassReservation.objects.filter(class_session__in=prefetch_sessions))
 	prefetch_single_bookings = list(SingleClassBooking.objects.filter(class_session__in=prefetch_sessions, estado__in=ACTIVE_SINGLE_CLASS_STATUSES))
 	prefetch_attendances = list(ClassAttendance.objects.filter(class_session__in=prefetch_sessions, present=True))
@@ -2296,24 +2560,28 @@ def _build_admin_overview_context(selected_month=None):
 		}
 		for teacher in teachers
 	]
-	# Financial & KPI Metrics for current month
-	confirmed_plans_month = list(
-		PlanRequest.objects.filter(
-			estado=PlanRequestStatus.CONFIRMED,
-			updated_at__year=month_start.year,
-			updated_at__month=month_start.month,
-		).select_related("plan", "user")
-	)
-	confirmed_single_bookings_month = list(
-		SingleClassBooking.objects.filter(
-			estado=SingleClassBookingStatus.CONFIRMED,
-			created_at__year=month_start.year,
-			created_at__month=month_start.month,
-		)
-	)
+	# Financial & KPI Metrics for current month (separated by sede when filtered)
+	confirmed_plans_qs = PlanRequest.objects.filter(
+		estado=PlanRequestStatus.CONFIRMED,
+		updated_at__year=month_start.year,
+		updated_at__month=month_start.month,
+	).select_related("plan", "user")
+	if sede_filter != "all":
+		confirmed_plans_qs = confirmed_plans_qs.filter(user__sede_preferencia=sede_filter)
+	confirmed_plans_month = list(confirmed_plans_qs)
+
+	confirmed_single_qs = SingleClassBooking.objects.filter(
+		estado=SingleClassBookingStatus.CONFIRMED,
+		created_at__year=month_start.year,
+		created_at__month=month_start.month,
+	).select_related("class_session")
+	if sede_filter != "all":
+		confirmed_single_qs = confirmed_single_qs.filter(class_session__sede=sede_filter)
+	confirmed_single_bookings_month = list(confirmed_single_qs)
 
 	trial_classes_month = [b for b in confirmed_single_bookings_month if getattr(b, "tipo_clase", "prueba") == "prueba"]
 	suelta_classes_month = [b for b in confirmed_single_bookings_month if getattr(b, "tipo_clase", "prueba") == "suelta"]
+	gratis_classes_month = [b for b in confirmed_single_bookings_month if getattr(b, "tipo_clase", "prueba") == "gratis"]
 
 	plans_revenue = sum(p.precio_final for p in confirmed_plans_month)
 	paid_trial_classes_month = [b for b in trial_classes_month if getattr(b, "metodo_pago", "") != PaymentMethod.COUPON]
@@ -2380,6 +2648,56 @@ def _build_admin_overview_context(selected_month=None):
 def admin_dashboard(request):
 	if request.method == "POST":
 		action = request.POST.get("action")
+		if action == "create_teacher":
+			nombre = (request.POST.get("teacher_nombre") or "").strip()
+			apellido = (request.POST.get("teacher_apellido") or "").strip()
+			email = (request.POST.get("teacher_email") or "").strip().lower()
+			password = (request.POST.get("teacher_password") or "").strip()
+			sede_pref = _normalize_sede(request.POST.get("teacher_sede"), default="puente_alto")
+
+			if not nombre or not email or not password:
+				messages.error(request, "Completa nombre, correo y contraseña para crear el profesor.")
+				return redirect("core:admin_dashboard")
+			if len(password) < 6:
+				messages.error(request, "La contraseña del profesor debe tener al menos 6 caracteres.")
+				return redirect("core:admin_dashboard")
+			if User.objects.filter(email__iexact=email).exists():
+				messages.error(request, f"Ya existe una cuenta registrada con el correo {email}.")
+				return redirect("core:admin_dashboard")
+
+			full_name = f"{nombre} {apellido}".strip()
+			new_teacher = User(
+				email=email,
+				nombre=nombre,
+				apellido=apellido or None,
+				nombre_completo=full_name,
+				role=UserRole.TEACHER,
+				sede_preferencia=sede_pref,
+				is_active=True,
+			)
+			new_teacher.set_password(password)
+			new_teacher.save()
+			messages.success(
+				request,
+				f"Profesor/a {full_name} ({email}) creado correctamente y asignado a Sede {new_teacher.sede_preferencia_label}.",
+			)
+			return redirect("core:admin_dashboard")
+
+		if action == "update_teacher_sede":
+			teacher_id = request.POST.get("teacher_id")
+			sede_pref = _normalize_sede(request.POST.get("teacher_sede"), default="puente_alto")
+			teacher_obj = User.objects.filter(pk=teacher_id, role=UserRole.TEACHER).first()
+			if teacher_obj is None:
+				messages.error(request, "No encontramos al profesor seleccionado.")
+				return redirect("core:admin_dashboard")
+			teacher_obj.sede_preferencia = sede_pref
+			teacher_obj.save(update_fields=["sede_preferencia"])
+			messages.success(
+				request,
+				f"Sede actualizada: {teacher_obj.get_full_name() or teacher_obj.email} ahora pertenece exclusivamente a Sede {teacher_obj.sede_preferencia_label}.",
+			)
+			return redirect("core:admin_dashboard")
+
 		if action == "toggle_pm_trials":
 			current_val = SystemSetting.get_setting("allow_pm_trial_classes", "false").lower() == "true"
 			new_val = "false" if current_val else "true"
@@ -2650,16 +2968,18 @@ def admin_dashboard(request):
 				)
 			return redirect("core:admin_dashboard")
 
-	pending_plan_requests = list(
-		PlanRequest.objects.filter(estado__in=(PlanRequestStatus.PENDING, PlanRequestStatus.UNDER_REVIEW))
-		.select_related("user", "plan")
-		.order_by("-created_at")[:25]
-	)
-	recent_confirmed_plans = list(
-		PlanRequest.objects.filter(estado=PlanRequestStatus.CONFIRMED)
-		.select_related("user", "plan")
-		.order_by("-created_at")[:10]
-	)
+	sede_filter = (request.GET.get("sede") or "all").strip().lower()
+	if sede_filter not in {"all", "puente_alto", "san_miguel"}:
+		sede_filter = "all"
+
+	pending_plan_qs = PlanRequest.objects.filter(estado__in=(PlanRequestStatus.PENDING, PlanRequestStatus.UNDER_REVIEW)).select_related("user", "plan")
+	recent_confirmed_qs = PlanRequest.objects.filter(estado=PlanRequestStatus.CONFIRMED).select_related("user", "plan")
+	if sede_filter != "all":
+		pending_plan_qs = pending_plan_qs.filter(user__sede_preferencia=sede_filter)
+		recent_confirmed_qs = recent_confirmed_qs.filter(user__sede_preferencia=sede_filter)
+
+	pending_plan_requests = list(pending_plan_qs.order_by("-created_at")[:25])
+	recent_confirmed_plans = list(recent_confirmed_qs.order_by("-created_at")[:10])
 	recent_adjustments = list(
 		ClassCreditAdjustment.objects.select_related("user", "plan_request")
 		.order_by("-created_at")[:20]
@@ -2753,8 +3073,15 @@ def admin_dashboard(request):
 
 	styleplus_queue_state = _get_styleplus_queue_state(cutoff_date=datetime(2026, 10, 1).date())
 
+	all_teachers_qs = list(User.objects.filter(role=UserRole.TEACHER).order_by("nombre", "apellido", "email"))
+	all_teachers_puente_alto = [t for t in all_teachers_qs if _normalize_sede(getattr(t, "sede_preferencia", "puente_alto")) == "puente_alto"]
+	all_teachers_san_miguel = [t for t in all_teachers_qs if _normalize_sede(getattr(t, "sede_preferencia", "puente_alto")) == "san_miguel"]
+
 	context = {
 		"selected_month": selected_month,
+		"sede_filter": sede_filter,
+		"all_teachers_puente_alto": all_teachers_puente_alto,
+		"all_teachers_san_miguel": all_teachers_san_miguel,
 		"pending_plan_requests": pending_plan_requests,
 		"recent_confirmed_plans": recent_confirmed_plans,
 		"recent_adjustments": recent_adjustments,
@@ -2768,7 +3095,7 @@ def admin_dashboard(request):
 		"all_catalog_plans": list(PlanCatalog.objects.all().order_by("orden")),
 	}
 	context.update(styleplus_queue_state)
-	context.update(_build_admin_overview_context(selected_month=selected_month))
+	context.update(_build_admin_overview_context(selected_month=selected_month, sede_filter=sede_filter))
 	return render(request, "core/dashboards/admin.html", context)
 
 
@@ -2898,16 +3225,18 @@ def reception_dashboard(request):
 			messages.success(request, f"El plan de {student.get_full_name() or student.email} fue cancelado exitosamente.")
 			return redirect(redirect_target)
 
-	pending_plan_requests = list(
-		PlanRequest.objects.filter(estado__in=(PlanRequestStatus.PENDING, PlanRequestStatus.UNDER_REVIEW))
-		.select_related("user", "plan")
-		.order_by("-created_at")[:25]
-	)
-	recent_confirmed_plans = list(
-		PlanRequest.objects.filter(estado=PlanRequestStatus.CONFIRMED)
-		.select_related("user", "plan")
-		.order_by("-created_at")[:10]
-	)
+	sede_filter = (request.GET.get("sede") or "all").strip().lower()
+	if sede_filter not in {"all", "puente_alto", "san_miguel"}:
+		sede_filter = "all"
+
+	pending_plan_qs = PlanRequest.objects.filter(estado__in=(PlanRequestStatus.PENDING, PlanRequestStatus.UNDER_REVIEW)).select_related("user", "plan")
+	recent_confirmed_qs = PlanRequest.objects.filter(estado=PlanRequestStatus.CONFIRMED).select_related("user", "plan")
+	if sede_filter != "all":
+		pending_plan_qs = pending_plan_qs.filter(user__sede_preferencia=sede_filter)
+		recent_confirmed_qs = recent_confirmed_qs.filter(user__sede_preferencia=sede_filter)
+
+	pending_plan_requests = list(pending_plan_qs.order_by("-created_at")[:25])
+	recent_confirmed_plans = list(recent_confirmed_qs.order_by("-created_at")[:10])
 	student_search_query = (request.GET.get("student_search") or "").strip()
 	approved_students_search_results = []
 	if student_search_query:
@@ -2983,9 +3312,11 @@ def reception_dashboard(request):
 @reception_required
 def admin_schedule_view(request):
 	import json
+	sede = _normalize_sede(request.GET.get("sede") or request.POST.get("sede") or "puente_alto")
+	admin_schedule_url = f"{reverse('core:admin_schedule')}?sede={sede}"
 	today = timezone.localdate()
 	week_start_date = _get_calendar_navigation_start_date(today)
-	_ensure_schedule_sessions(week_start_date, DISPLAY_SCHEDULE_DAYS)
+	_ensure_schedule_sessions(week_start_date, DISPLAY_SCHEDULE_DAYS, sede=sede)
 	window_start = _to_session_storage_datetime(_combine_local_datetime(week_start_date, time(0, 0)))
 	window_end = _to_session_storage_datetime(_combine_local_datetime(week_start_date + timedelta(days=DISPLAY_SCHEDULE_DAYS), time(0, 0)))
 
@@ -3215,9 +3546,9 @@ def admin_schedule_view(request):
 						messages.success(request, "La clase fue desbloqueada.")
 			except ClassSession.DoesNotExist:
 				messages.error(request, "No encontramos la clase seleccionada.")
-			return redirect("core:admin_schedule")
+			return redirect(admin_schedule_url)
 
-	sessions = list(ClassSession.objects.filter(starts_at__gte=window_start, starts_at__lt=window_end).order_by("starts_at"))
+	sessions = list(ClassSession.objects.filter(sede=sede, starts_at__gte=window_start, starts_at__lt=window_end).order_by("starts_at"))
 	capacity_maps = _get_capacity_maps(sessions)
 	teachers = list(User.objects.filter(role=UserRole.TEACHER).order_by("nombre", "apellido", "email"))
 	years_months = set((_get_session_local_datetime(s.starts_at).year, _get_session_local_datetime(s.starts_at).month) for s in sessions)
@@ -3237,7 +3568,7 @@ def admin_schedule_view(request):
 		local_start = _get_session_local_datetime(session.starts_at)
 		local_end = _get_session_local_datetime(session.ends_at)
 		reservation_count = capacity_maps["total_by_session"][session.id]
-		if not _is_valid_schedule_slot(local_start, local_end) and reservation_count == 0:
+		if not _is_valid_schedule_slot(local_start, local_end, sede=session.sede) and reservation_count == 0:
 			continue
 		day_key = local_start.date()
 		if not schedule_days or schedule_days[-1]["date"] != day_key:
@@ -3345,7 +3676,7 @@ def admin_schedule_view(request):
 			selected_month = timezone.localdate().replace(day=1)
 
 		today = timezone.localdate()
-		_ensure_schedule_sessions(today, TEACHER_DASHBOARD_DAYS)
+		_ensure_schedule_sessions(today, TEACHER_DASHBOARD_DAYS, sede=sede)
 		window_start = _to_session_storage_datetime(_combine_local_datetime(today, time(0, 0)))
 		window_end = _to_session_storage_datetime(
 			_combine_local_datetime(today + timedelta(days=TEACHER_DASHBOARD_DAYS), time(0, 0))
@@ -3368,7 +3699,7 @@ def admin_schedule_view(request):
 		]
 		monthly_shift_set = {(y, m, k) for (y, m) in year_month_pairs for k in selected_shift_kinds}
 		sessions = list(
-			ClassSession.objects.filter(starts_at__gte=window_start, starts_at__lt=window_end).order_by("starts_at")
+			ClassSession.objects.filter(sede=sede, starts_at__gte=window_start, starts_at__lt=window_end).order_by("starts_at")
 		)
 		teacher_placeholder = request.user
 		capacity_maps = _get_capacity_maps(sessions)
@@ -3387,7 +3718,7 @@ def admin_schedule_view(request):
 		for session in sessions:
 			local_start = _get_session_local_datetime(session.starts_at)
 			local_end = _get_session_local_datetime(session.ends_at)
-			if not _is_valid_schedule_slot(local_start, local_end):
+			if not _is_valid_schedule_slot(local_start, local_end, sede=session.sede):
 				continue
 			day_key = local_start.date()
 			if not vista_days or vista_days[-1]["date"] != day_key:
@@ -3590,6 +3921,9 @@ def admin_schedule_view(request):
 			"show_teacher_view": show_teacher_view,
 			"admin_teacher_view": admin_teacher_view_context,
 			"admin_shift_choices": TeacherShiftKind.choices,
+			"selected_sede": sede,
+			"selected_sede_meta": _get_sede_meta(sede),
+			"sede_list": [STUDIO_SEDES_META["puente_alto"], STUDIO_SEDES_META["san_miguel"]],
 		},
 	)
 
@@ -4200,19 +4534,24 @@ def dev_switch_user(request):
 	if user:
 		user.backend = "accounts.backends.EmailBackend"
 		login(request, user)
-		next_url = request.GET.get("next")
+		from urllib.parse import unquote
+		sede_q = request.GET.get("sede", "").strip().lower()
+		sede_suffix = f"?sede={sede_q}" if sede_q in STUDIO_SEDES_META else ""
+		next_url = unquote(request.GET.get("next") or "")
 		if next_url and next_url.startswith("/"):
 			return redirect(next_url)
 		if role in {"administrador", "recepcionista"}:
-			return redirect("core:admin_schedule")
+			return redirect(f"{reverse('core:admin_schedule')}{sede_suffix}")
 		if role == UserRole.BENEFICIARY:
 			return redirect("core:beneficiary_dashboard")
 		if role == UserRole.STUDENT:
 			if request.GET.get("open_plan") == "1":
 				cupon_param = f"&cupon={request.GET.get('cupon')}" if request.GET.get("cupon") else ""
 				return redirect(f"{reverse('core:student_dashboard')}?open_plan=1{cupon_param}")
+			if sede_suffix:
+				return redirect(f"{reverse('core:student_schedule')}{sede_suffix}")
 			return redirect("core:student_dashboard")
-		return redirect("core:teacher_dashboard")
+		return redirect(f"{reverse('core:teacher_dashboard')}{sede_suffix}")
 	return redirect("core:home")
 
 
@@ -4277,6 +4616,132 @@ def validate_plan_coupon_api(request):
 		"code": coupon.code,
 		"discount_percentage": 10,
 	})
+
+
+def robots_txt(request):
+	from django.conf import settings
+	site_url = (getattr(settings, "SITE_URL", "") or request.build_absolute_uri("/")).rstrip("/")
+	lines = [
+		"# robots.txt para Cima Pilates (Buscadores y Motores de IA)",
+		"User-agent: *",
+		"Allow: /",
+		"Disallow: /dashboard/",
+		"Disallow: /admin/",
+		"Disallow: /dev-switch/",
+		"Disallow: /email-preview/",
+		"Disallow: /api/",
+		"Disallow: /cuentas/perfil/",
+		"Disallow: /cuentas/salir/",
+		"",
+		"# Acceso explícito a buscadores y asistentes de IA",
+		"User-agent: Googlebot",
+		"Allow: /",
+		"",
+		"User-agent: Google-Extended",
+		"Allow: /",
+		"",
+		"User-agent: GPTBot",
+		"Allow: /",
+		"",
+		"User-agent: OAI-SearchBot",
+		"Allow: /",
+		"",
+		"User-agent: ChatGPT-User",
+		"Allow: /",
+		"",
+		"User-agent: ClaudeBot",
+		"Allow: /",
+		"",
+		"User-agent: PerplexityBot",
+		"Allow: /",
+		"",
+		"User-agent: Applebot-Extended",
+		"Allow: /",
+		"",
+		f"Sitemap: {site_url}/sitemap.xml",
+		f"# Información estructurada para IA: {site_url}/llms.txt",
+		"",
+	]
+	return HttpResponse("\n".join(lines), content_type="text/plain; charset=utf-8")
+
+
+def sitemap_xml(request):
+	from django.conf import settings
+	site_url = (getattr(settings, "SITE_URL", "") or request.build_absolute_uri("/")).rstrip("/")
+	today_iso = timezone.localdate().isoformat()
+	urls = [
+		(f"{site_url}/", "daily", "1.0"),
+		(f"{site_url}/agenda/clase-suelta/?tipo=prueba", "daily", "0.9"),
+		(f"{site_url}/agenda/clase-suelta/?tipo=suelta", "daily", "0.8"),
+		(f"{site_url}/agenda/clase-suelta/?tipo=gratis&amp;sede=san_miguel", "daily", "0.95"),
+		(f"{site_url}/cuentas/registro/", "weekly", "0.8"),
+		(f"{site_url}/cuentas/ingresar/", "monthly", "0.5"),
+		(f"{site_url}/cuentas/terminos/", "monthly", "0.4"),
+		(f"{site_url}/llms.txt", "weekly", "0.7"),
+	]
+	xml_items = []
+	for loc, changefreq, priority in urls:
+		xml_items.append(
+			"  <url>\n"
+			f"    <loc>{loc}</loc>\n"
+			f"    <lastmod>{today_iso}</lastmod>\n"
+			f"    <changefreq>{changefreq}</changefreq>\n"
+			f"    <priority>{priority}</priority>\n"
+			"  </url>"
+		)
+	xml_body = (
+		'<?xml version="1.0" encoding="UTF-8"?>\n'
+		'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+		+ "\n".join(xml_items)
+		+ "\n</urlset>\n"
+	)
+	return HttpResponse(xml_body, content_type="application/xml; charset=utf-8")
+
+
+def llms_txt(request):
+	from django.conf import settings
+	site_url = (getattr(settings, "SITE_URL", "") or request.build_absolute_uri("/")).rstrip("/")
+	content = f"""# Cima Pilates SpA
+
+> Estudios boutique de Pilates Reformer enfocados en el bienestar integral de la mujer en Santiago, Chile. Clases guiadas en grupos reducidos con atención personalizada. Los planes vigentes se pueden utilizar en cualquiera de nuestras dos sucursales.
+
+## Sedes
+
+### 1. Sede Puente Alto (Principal)
+- **Dirección:** Av. Concha y Toro 3346, Local 41 (4to Piso), Puente Alto, Región Metropolitana, Chile.
+- **Metro cercano:** Metro Sótero del Río (Línea 4).
+- **Capacidad:** 8 máquinas Reformer (máximo 8 personas por clase).
+- **Horarios:**
+  - Lunes a Viernes: 07:10–12:00 hrs y 16:10–21:00 hrs.
+  - Sábado: 09:10–14:00 hrs.
+
+### 2. Sede San Miguel (Nueva Sede — Apertura Miércoles 09 de Diciembre)
+- **Dirección:** Fernando Lazcano 1496-A, 2do Piso, San Miguel, Región Metropolitana, Chile.
+- **Metro cercano:** Metro El Llano (Línea 2).
+- **Capacidad:** 5 máquinas Reformer (grupos reducidos de máximo 5 personas por clase).
+- **Puertas Abiertas:** Del 09/12 al 12/12 con 1 clase gratis por persona.
+- **Horarios:**
+  - AM: Lunes y Viernes 07:10–12:00 hrs · Martes, Miércoles y Jueves 08:10–12:00 hrs.
+  - PM: Lunes a Jueves 17:10–21:00 hrs · Viernes 16:10–21:00 hrs.
+  - Sábado: 09:10–12:00 hrs.
+
+## Modalidades y Precios Referenciales
+- **Clase de Prueba:** $5.000 CLP (1 por persona).
+- **Clase Suelta:** $9.990 CLP.
+- **Clase Gratis Puertas Abiertas San Miguel (09/12 al 12/12):** $0 CLP (1 por persona, exclusiva Sede San Miguel).
+- **Planes Mensuales, Trimestrales y Semestrales:** Válidos para agendar en ambas sucursales (Puente Alto y San Miguel).
+
+## Enlaces Principales
+- Sitio Web: {site_url}/
+- Agendar Clase de Prueba: {site_url}/agenda/clase-suelta/?tipo=prueba
+- Agendar Clase Suelta: {site_url}/agenda/clase-suelta/?tipo=suelta
+- Agendar Clase Gratis Puertas Abiertas San Miguel (09/12–12/12): {site_url}/agenda/clase-suelta/?tipo=gratis&sede=san_miguel
+- Registro de Alumnas: {site_url}/cuentas/registro/
+- Términos y Condiciones: {site_url}/cuentas/terminos/
+- Instagram: https://www.instagram.com/cima.pilates/
+"""
+	return HttpResponse(content, content_type="text/plain; charset=utf-8")
+
 
 
 

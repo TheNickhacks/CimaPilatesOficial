@@ -12,9 +12,26 @@
       </div>
       <div class="flex flex-col gap-3 sm:flex-row">
         <a href="{% url 'core:admin_dashboard' %}" class="rounded-full border border-ivory/25 px-5 py-2.5 text-sm font-medium text-ivory transition-colors hover:bg-ivory/10">Volver al dashboard</a>
-        <a href="?teacher_view=1" class="rounded-full bg-olive px-5 py-2.5 text-sm font-medium text-ivory transition-colors hover:bg-olive/90">👩‍🏫 Switch / Vista profesor</a>
+        <a href="?teacher_view=1&sede={{ selected_sede }}" class="rounded-full bg-olive px-5 py-2.5 text-sm font-medium text-ivory transition-colors hover:bg-olive/90">👩‍🏫 Switch / Vista profesor</a>
         <a href="{% url 'core:admin_plan_pricing' %}" class="rounded-full bg-ivory px-5 py-2.5 text-sm font-medium text-charcoal transition-colors hover:bg-butter">Editar precios</a>
       </div>
+    </div>
+  </div>
+
+  <!-- Selector de Sede (Admin / Recepción) -->
+  <div class="mt-6 flex flex-col gap-3 rounded-[1.5rem] border border-olive/15 bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <p class="text-xs font-bold uppercase tracking-wider text-olive">📍 Sede activa: {{ selected_sede_meta.full_label }} ({{ selected_sede_meta.capacity }} cupos)</p>
+      <p class="mt-1 text-xs text-charcoal/65">{{ selected_sede_meta.address }}</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      {% for s in sede_list %}
+        <a href="?sede={{ s.code }}"
+           class="inline-flex items-center gap-2 rounded-2xl border px-4 py-2 text-xs font-semibold transition-all {% if selected_sede == s.code %}border-olive bg-olive text-ivory{% else %}border-olive/20 bg-ivory text-charcoal hover:border-olive hover:bg-olive/5{% endif %}">
+          <span>{% if s.code == 'san_miguel' %}✨{% else %}📍{% endif %}</span>
+          <span>{{ s.full_label }} ({{ s.capacity }} cupos)</span>
+        </a>
+      {% endfor %}
     </div>
   </div>
 
@@ -43,9 +60,26 @@
         <h1 class="mt-4 font-serif text-4xl font-light leading-tight">Vista de Profesor</h1>
       </div>
       <div class="flex flex-col gap-3 sm:flex-row">
-        <a href="{% url 'core:admin_schedule' %}" class="rounded-full border border-ivory/30 px-5 py-2.5 text-sm font-medium text-ivory transition-colors hover:bg-ivory/10">← Volver a agenda admin</a>
+        <a href="{% url 'core:admin_schedule' %}?sede={{ selected_sede }}" class="rounded-full border border-ivory/30 px-5 py-2.5 text-sm font-medium text-ivory transition-colors hover:bg-ivory/10">← Volver a agenda admin</a>
         <a href="{% url 'core:admin_dashboard' %}" class="rounded-full bg-ivory/10 px-5 py-2.5 text-sm font-medium text-ivory transition-colors hover:bg-ivory/20 border border-ivory/20">Dashboard</a>
       </div>
+    </div>
+  </div>
+
+  <!-- Selector de Sede (Vista Profesor en Admin) -->
+  <div class="mt-6 flex flex-col gap-3 rounded-[1.5rem] border border-olive/15 bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <p class="text-xs font-bold uppercase tracking-wider text-olive">📍 Sede activa: {{ selected_sede_meta.full_label }} ({{ selected_sede_meta.capacity }} cupos)</p>
+      <p class="mt-1 text-xs text-charcoal/65">{{ selected_sede_meta.address }}</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      {% for s in sede_list %}
+        <a href="?teacher_view=1&sede={{ s.code }}"
+           class="inline-flex items-center gap-2 rounded-2xl border px-4 py-2 text-xs font-semibold transition-all {% if selected_sede == s.code %}border-olive bg-olive text-ivory{% else %}border-olive/20 bg-ivory text-charcoal hover:border-olive hover:bg-olive/5{% endif %}">
+          <span>{% if s.code == 'san_miguel' %}✨{% else %}📍{% endif %}</span>
+          <span>{{ s.full_label }} ({{ s.capacity }} cupos)</span>
+        </a>
+      {% endfor %}
     </div>
   </div>
   {% endif %}

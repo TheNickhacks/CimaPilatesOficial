@@ -5,7 +5,7 @@ from django import forms
 from django.core.files.storage import default_storage
 from django.utils import timezone
 
-from .models import User, UserRole
+from .models import StudioLocation, User, UserRole
 from utils.rut import normalize_rut
 
 
@@ -15,6 +15,11 @@ class StudentSignUpForm(forms.Form):
     rut = forms.CharField(max_length=15, label="RUT")
     email = forms.EmailField(label="Correo")
     telefono = forms.CharField(max_length=20, label="Teléfono")
+    sede_preferencia = forms.ChoiceField(
+        label="Sede de preferencia",
+        choices=StudioLocation.choices,
+        initial=StudioLocation.PUENTE_ALTO,
+    )
     password1 = forms.CharField(label="Contraseña", widget=forms.PasswordInput)
     password2 = forms.CharField(label="Confirmar contraseña", widget=forms.PasswordInput)
     acepta_terminos = forms.BooleanField(
@@ -34,6 +39,7 @@ class StudentSignUpForm(forms.Form):
         self.fields["rut"].widget.attrs.update({"autocomplete": "off", "class": field_classes})
         self.fields["email"].widget.attrs.update({"autocomplete": "email", "class": field_classes})
         self.fields["telefono"].widget.attrs.update({"autocomplete": "tel", "class": field_classes})
+        self.fields["sede_preferencia"].widget.attrs.update({"class": field_classes})
         self.fields["password1"].widget.attrs.update({"autocomplete": "new-password", "class": field_classes})
         self.fields["password2"].widget.attrs.update({"autocomplete": "new-password", "class": field_classes})
         self.fields["acepta_terminos"].widget.attrs.update(
@@ -74,6 +80,7 @@ class StudentSignUpForm(forms.Form):
             nombre_completo=full_name,
             rut=self.cleaned_data["rut"],
             telefono=self.cleaned_data["telefono"],
+            sede_preferencia=self.cleaned_data["sede_preferencia"],
             role=UserRole.STUDENT,
             consentimiento_marketing=True,
             fecha_consentimiento=consentimiento_fecha,
@@ -122,6 +129,11 @@ class StudentProfileForm(forms.Form):
     rut = forms.CharField(max_length=15, label="RUT", required=False)
     email = forms.EmailField(label="Correo")
     telefono = forms.CharField(max_length=20, label="Telefono", required=False)
+    sede_preferencia = forms.ChoiceField(
+        label="Sede de preferencia",
+        choices=StudioLocation.choices,
+        initial=StudioLocation.PUENTE_ALTO,
+    )
     informacion_salud = forms.CharField(
         label="Informacion de salud relevante",
         required=False,
@@ -161,6 +173,7 @@ class StudentProfileForm(forms.Form):
             "rut",
             "email",
             "telefono",
+            "sede_preferencia",
             "informacion_salud",
             "consideraciones_clase",
             "contacto_emergencia",
@@ -214,6 +227,7 @@ class StudentProfileForm(forms.Form):
         self.user.rut = self.cleaned_data.get("rut") or None
         self.user.email = self.cleaned_data["email"]
         self.user.telefono = (self.cleaned_data.get("telefono") or "").strip() or None
+        self.user.sede_preferencia = self.cleaned_data.get("sede_preferencia") or StudioLocation.PUENTE_ALTO
         self.user.informacion_salud = (self.cleaned_data.get("informacion_salud") or "").strip() or None
         self.user.consideraciones_clase = (self.cleaned_data.get("consideraciones_clase") or "").strip() or None
         self.user.contacto_emergencia = (self.cleaned_data.get("contacto_emergencia") or "").strip() or None

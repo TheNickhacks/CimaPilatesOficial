@@ -3,26 +3,40 @@ from django.core.mail import EmailMultiAlternatives, get_connection
 from django.template.loader import render_to_string
 
 
+BLOCKED_RECIPIENT_EMAILS = {"contacto@cimapilates.cl"}
+
+
+def _filter_allowed_emails(emails):
+    return [
+        addr.strip()
+        for addr in (emails or [])
+        if addr and addr.strip().lower() not in BLOCKED_RECIPIENT_EMAILS
+    ]
+
+
 def _send_email(subject, to_email, text_template, html_template, context, fail_silently=True):
-    if not to_email:
+    allowed_to = _filter_allowed_emails([to_email])
+    if not allowed_to:
         return
 
+    allowed_bcc = _filter_allowed_emails(getattr(settings, "BOOKING_NOTIFICATION_EMAILS", None))
     text_body = render_to_string(text_template, context)
     html_body = render_to_string(html_template, context)
     message = EmailMultiAlternatives(
         subject=subject,
         body=text_body,
         from_email=settings.DEFAULT_FROM_EMAIL,
-        to=[to_email],
+        to=allowed_to,
         reply_to=[settings.REPLY_TO_EMAIL] if settings.REPLY_TO_EMAIL else None,
-        bcc=settings.BOOKING_NOTIFICATION_EMAILS if settings.BOOKING_NOTIFICATION_EMAILS else None,
+        bcc=allowed_bcc or None,
     )
     message.attach_alternative(html_body, "text/html")
     message.send(fail_silently=fail_silently)
 
 
 def _send_benefit_email(subject, to_email, text_template, html_template, context, fail_silently=True) -> bool:
-    if not to_email:
+    allowed_to = _filter_allowed_emails([to_email])
+    if not allowed_to:
         return False
 
     text_body = render_to_string(text_template, context)
@@ -45,7 +59,7 @@ def _send_benefit_email(subject, to_email, text_template, html_template, context
         subject=subject,
         body=text_body,
         from_email=from_email,
-        to=[to_email],
+        to=allowed_to,
         reply_to=[reply_to] if reply_to else None,
         connection=connection,
     )

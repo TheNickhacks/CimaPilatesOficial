@@ -164,7 +164,16 @@ class PlanRequest(models.Model):
 
 class ClassSession(models.Model):
 	id = models.BigAutoField(primary_key=True)
-	starts_at = models.DateTimeField(unique=True)
+	sede = models.CharField(
+		max_length=30,
+		choices=(
+			("puente_alto", "Puente Alto"),
+			("san_miguel", "San Miguel"),
+		),
+		default="puente_alto",
+		db_column="sede",
+	)
+	starts_at = models.DateTimeField()
 	ends_at = models.DateTimeField()
 	capacidad_maxima = models.PositiveIntegerField(default=8)
 	is_blocked = models.BooleanField(default=False)
@@ -176,9 +185,20 @@ class ClassSession(models.Model):
 		managed = False
 		db_table = "agenda_clases"
 		ordering = ("starts_at",)
+		unique_together = (("sede", "starts_at"),)
+
+	@property
+	def sede_label(self) -> str:
+		return "San Miguel" if self.sede == "san_miguel" else "Puente Alto"
+
+	@property
+	def sede_address(self) -> str:
+		if self.sede == "san_miguel":
+			return "Fernando Lazcano 1496-A, 2do Piso, San Miguel (Metro El Llano)"
+		return "Av. Concha y Toro 3346, Local 41 (4to Piso), Puente Alto"
 
 	def __str__(self) -> str:
-		return f"Clase {self.starts_at}"
+		return f"Clase {self.sede_label} · {self.starts_at}"
 
 
 class ClassReservation(models.Model):
@@ -220,6 +240,7 @@ class SingleClassBookingStatus(models.TextChoices):
 class SingleClassType(models.TextChoices):
 	PRUEBA = "prueba", "Clase de Prueba ($5.000)"
 	SUELTA = "suelta", "Clase Suelta ($9.990)"
+	GRATIS = "gratis", "Clase Gratis Puertas Abiertas ($0)"
 	BLOQUEO = "bloqueo", "Cupo Bloqueado"
 
 

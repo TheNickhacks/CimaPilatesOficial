@@ -9,7 +9,7 @@
         <h2 class="font-serif text-4xl font-light leading-tight">Crea tu cuenta y comienza tu camino.</h2>
         <p class="mt-5 leading-relaxed text-ivory/80">Gestiona reservas, planes y tu historial desde un solo lugar, diseñado para acompañar tu bienestar.</p>
       </div>
-      <p class="text-sm text-ivory/65">Pilates Reformer · Grupos reducidos · Puente Alto</p>
+      <p class="text-sm text-ivory/65">Pilates Reformer · Grupos reducidos · Puente Alto y San Miguel</p>
     </div>
     <div class="bg-card p-8 md:p-10">
       <h1 class="font-serif text-3xl font-light text-charcoal">Registro de alumnas</h1>
@@ -65,6 +65,19 @@
           <label for="{{ form.email.id_for_label }}" class="text-sm font-medium text-charcoal">{{ form.email.label }}</label>
           {{ form.email }}
           {% for error in form.email.errors %}
+            <p class="mt-1 text-xs text-red-600">{{ error }}</p>
+          {% endfor %}
+        </div>
+
+        <div class="rounded-2xl border border-olive/15 bg-olive/5 p-4">
+          <label for="{{ form.sede_preferencia.id_for_label }}" class="text-sm font-semibold text-olive">
+            📍 {{ form.sede_preferencia.label }}
+          </label>
+          {{ form.sede_preferencia }}
+          <p class="mt-2 text-xs text-charcoal/65 leading-relaxed">
+            Selecciona tu estudio principal para mostrarte esa agenda por defecto. <strong>Recuerda que podrás utilizar tu plan vigente en cualquiera de nuestras dos sucursales</strong> (Puente Alto o San Miguel).
+          </p>
+          {% for error in form.sede_preferencia.errors %}
             <p class="mt-1 text-xs text-red-600">{{ error }}</p>
           {% endfor %}
         </div>

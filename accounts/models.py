@@ -17,6 +17,11 @@ class UserRole(models.TextChoices):
 	BENEFICIARY = "beneficiada", _("Beneficiada")
 
 
+class StudioLocation(models.TextChoices):
+	PUENTE_ALTO = "puente_alto", _("Puente Alto")
+	SAN_MIGUEL = "san_miguel", _("San Miguel")
+
+
 class UserManager(BaseUserManager):
 	use_in_migrations = False
 
@@ -55,6 +60,12 @@ class User(models.Model):
 		choices=UserRole.choices,
 		default=UserRole.STUDENT,
 		db_column="rol",
+	)
+	sede_preferencia = models.CharField(
+		max_length=30,
+		choices=StudioLocation.choices,
+		default=StudioLocation.PUENTE_ALTO,
+		db_column="sede_preferencia",
 	)
 	consentimiento_marketing = models.BooleanField(default=False)
 	fecha_consentimiento = models.DateTimeField(null=True, blank=True)
@@ -145,6 +156,9 @@ class User(models.Model):
 			parts = self.nombre_completo.split()
 		return "".join(part[0].upper() for part in parts[:2]) or "CP"
 
+	@property
+	def sede_preferencia_label(self) -> str:
+		return "San Miguel" if self.sede_preferencia == StudioLocation.SAN_MIGUEL else "Puente Alto"
 
 	def __str__(self) -> str:
 		return f"{self.get_full_name() or self.email} ({self.get_role_display()})"
