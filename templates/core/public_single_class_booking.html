@@ -5,10 +5,46 @@
     activeWeek: {{ default_calendar_week_index|default:0 }},
     openModal: {% if selected_single_class_session or single_class_booking_form.errors %}true{% else %}false{% endif %},
     confirmBookingModal: false,
+    isSubmitting: false,
     pendingSumupUrl: '',
     selectedSessionId: '{{ selected_single_class_session.id|default:'' }}',
     modalDateLabel: '{{ selected_single_class_session_local_start|date:'l d \d\e F'|default:'' }}',
-    modalTimeLabel: '{{ selected_single_class_session_local_start|date:'H:i'|default:'' }} - {{ selected_single_class_session_local_end|date:'H:i'|default:'' }}'
+    modalTimeLabel: '{{ selected_single_class_session_local_start|date:'H:i'|default:'' }} - {{ selected_single_class_session_local_end|date:'H:i'|default:'' }}',
+    isGratis: {{ is_gratis|yesno:'true,false' }},
+    metodo: '{{ single_class_booking_form.metodo_pago.value|default:'transferencia' }}',
+    cuponInput: '{{ single_class_booking_form.codigo_cupon.value|default:'' }}',
+    cuponError: false,
+    confirmedSubmit: false,
+    validateCouponSubmit(e) {
+      if (!this.isGratis && (this.metodo === 'cupon' || this.cuponInput.trim().length > 0) && this.cuponInput.trim().length === 0) {
+        e.preventDefault();
+        this.cuponError = true;
+        alert('Debes ingresar el código de tu cupón de beneficio para poder canjear la Primera Clase Gratis.');
+        document.getElementById('{{ single_class_booking_form.codigo_cupon.id_for_label }}')?.focus();
+        return false;
+      }
+      this.cuponError = false;
+      if (!this.confirmedSubmit) {
+        e.preventDefault();
+        this.confirmBookingModal = true;
+        return false;
+      }
+      return true;
+    },
+    confirmAndSubmit() {
+      if (this.isSubmitting) return;
+      this.isSubmitting = true;
+      this.confirmedSubmit = true;
+      this.confirmBookingModal = false;
+      if (this.pendingSumupUrl) {
+        window.open(this.pendingSumupUrl, '_blank');
+        this.pendingSumupUrl = '';
+      }
+      const formEl = document.getElementById('public-booking-form');
+      if (formEl) {
+        formEl.submit();
+      }
+    }
   }">
 
   <div class="rounded-[2rem] bg-olive p-8 text-ivory md:p-10">
@@ -304,30 +340,8 @@
       {% endif %}
 
       <!-- Formulario de Reserva -->
-      <form x-ref="publicBookingForm" method="post" enctype="multipart/form-data"
-        class="mt-4 space-y-3 sm:mt-6 sm:space-y-4" x-data="{
-              isGratis: {{ is_gratis|yesno:'true,false' }},
-              metodo: '{{ single_class_booking_form.metodo_pago.value|default:'transferencia' }}',
-              cuponInput: '{{ single_class_booking_form.codigo_cupon.value|default:'' }}',
-              cuponError: false,
-              confirmedSubmit: false,
-              validateCouponSubmit(e) {
-                if (!this.isGratis && (this.metodo === 'cupon' || this.cuponInput.trim().length > 0) && this.cuponInput.trim().length === 0) {
-                  e.preventDefault();
-                  this.cuponError = true;
-                  alert('Debes ingresar el código de tu cupón de beneficio para poder canjear la Primera Clase Gratis.');
-                  document.getElementById('{{ single_class_booking_form.codigo_cupon.id_for_label }}')?.focus();
-                  return false;
-                }
-                this.cuponError = false;
-                if (!this.confirmedSubmit) {
-                  e.preventDefault();
-                  confirmBookingModal = true;
-                  return false;
-                }
-                return true;
-              }
-            }" @submit="validateCouponSubmit($event)">
+      <form id="public-booking-form" x-ref="publicBookingForm" method="post" enctype="multipart/form-data"
+        class="mt-4 space-y-3 sm:mt-6 sm:space-y-4" @submit="validateCouponSubmit($event)">
         <input type="hidden" name="sede" value="{{ selected_sede }}" />
         {% csrf_token %}
         <input type="hidden" name="session_id" id="id_session_id_hidden"
@@ -568,9 +582,11 @@
           Volver / Revisar
         </button>
         <button type="button"
-          @click="confirmBookingModal = false; if (pendingSumupUrl) { window.open(pendingSumupUrl, '_blank'); pendingSumupUrl = ''; } $refs.publicBookingForm.submit();"
-          class="btn-booking-primary w-full py-3 text-sm font-bold">
-          Sí, confirmar y enviar
+          @click="confirmAndSubmit()"
+          :disabled="isSubmitting"
+          class="btn-booking-primary w-full py-3 text-sm font-bold disabled:opacity-60">
+          <span x-show="!isSubmitting">Sí, confirmar y enviar</span>
+          <span x-show="isSubmitting" x-cloak>Enviando...</span>
         </button>
       </div>
     </div>

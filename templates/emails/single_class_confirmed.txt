@@ -1,10 +1,21 @@
 Hola {{ full_name }},
 
-¡Tu {{ class_type_name|default:"clase suelta"|lower }} para {{ class_datetime_label }} está confirmada!
+¡Tu clase en Cima Pilates fue confirmada!
 
-Hemos aprobado tu pago y tu asistencia ha sido registrada con éxito. Te esperamos en el estudio. Recuerda asistir con ropa cómoda.
+{% if is_free_class %}Tu asistencia para tu {{ class_type_name|default:"Clase Gratis" }} ha sido registrada con éxito.{% else %}Hemos aprobado tu pago y tu asistencia para tu {{ class_type_name|default:"Clase Suelta" }} ha sido registrada con éxito.{% endif %}
 
-Si tienes alguna duda o inconveniente, por favor escríbenos a {{ reply_to_email }}.
+DETALLE DE TU RESERVA:
+- Alumna: {{ full_name }}
+- Fecha y Horario: {{ class_datetime_label }}{% if sede_address %}
+- Dirección: {{ sede_address }}{% endif %}
+
+INDICACIONES IMPORTANTES PARA TU CLASE:
+- Ropa cómoda: Asiste con vestimenta deportiva cómoda.
+- Puntualidad: Ideal llegar 10 minutos antes de tu horario agendado.
+- Calcetines antideslizantes: Son necesarios para la clase en Reformer. Si no tienes calcetines antideslizantes, puedes adquirirlos directamente en el local (con un costo a consultar en recepción).
+
+Te esperamos en el estudio para disfrutar de tu sesión de Pilates Reformer.
+Si tienes alguna duda o inconveniente, escríbenos a {{ reply_to_email }}.
 
 Cima Pilates
 {{ site_url }}

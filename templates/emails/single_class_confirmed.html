@@ -1,21 +1,54 @@
-<html>
-
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Confirmación de Clase | Cima Pilates</title>
+</head>
 <body style="margin:0;padding:0;background:#ebe9d8;font-family:Arial,sans-serif;color:#212426;">
   <div style="max-width:640px;margin:0 auto;padding:32px 20px;">
     <div style="background:#51604d;color:#f4f3e6;border-radius:28px;padding:32px;">
-      <p style="margin:0;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#edefab;">Cima Pilates</p>
-      <h1 style="margin:16px 0 0;font-size:32px;font-weight:400;">¡Tu {{ class_type_name|default:"clase suelta"|lower }} está confirmada!</h1>
-      <p style="margin:16px 0 0;line-height:1.7;">Hola {{ full_name }}, aprobamos tu pago y tu asistencia para la clase del
-        <strong>{{ class_datetime_label }}</strong> está confirmada.</p>
+      <p style="margin:0;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#edefab;font-weight:bold;">Cima Pilates · Confirmación de Clase</p>
+      <h1 style="margin:16px 0 0;font-size:28px;font-weight:400;line-height:1.25;">¡Tu clase fue confirmada!</h1>
+      {% if is_free_class %}
+      <p style="margin:16px 0 0;line-height:1.7;font-size:15px;">
+        Hola <strong>{{ full_name }}</strong>, tu asistencia para tu <strong>{{ class_type_name|default:"Clase Gratis" }}</strong> quedó confirmada con éxito.
+      </p>
+      {% else %}
+      <p style="margin:16px 0 0;line-height:1.7;font-size:15px;">
+        Hola <strong>{{ full_name }}</strong>, aprobamos tu pago y tu asistencia para tu <strong>{{ class_type_name|default:"Clase Suelta" }}</strong> quedó confirmada con éxito.
+      </p>
+      {% endif %}
+
+      <div style="margin:22px 0 0;background:#3F5132;border:1px solid rgba(237,239,171,0.45);border-radius:18px;padding:18px 20px;">
+        <p style="margin:0;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#edefab;font-weight:bold;">Detalle de tu reserva</p>
+        <p style="margin:10px 0 0;font-size:14px;color:#ffffff;"><strong>Alumna:</strong> {{ full_name }}</p>
+        <p style="margin:6px 0 0;font-size:14px;color:#ffffff;"><strong>Fecha y Horario:</strong> {{ class_datetime_label }}</p>
+        {% if sede_address %}
+        <p style="margin:6px 0 0;font-size:14px;color:#edefab;"><strong>Dirección:</strong> {{ sede_address }}</p>
+        {% endif %}
+      </div>
     </div>
+
     <div style="background:#f4f3e6;border-radius:28px;padding:28px;margin-top:16px;">
-      <p style="margin:0;line-height:1.7;">Te esperamos en el estudio para disfrutar de tu sesión de Pilates.</p>
-      <p style="margin:16px 0 0;line-height:1.7;">Recuerda asistir con ropa cómoda. Si tienes alguna duda o inconveniente, por favor escríbenos a {{ reply_to_email }}.</p>
-      <p style="margin:24px 0 0;"><a href="{{ site_url }}"
-          style="display:inline-block;background:#51604d;color:#f4f3e6;text-decoration:none;padding:12px 20px;border-radius:999px;">Ir
-          a Cima Pilates</a></p>
+      <h2 style="margin:0 0 14px;font-size:18px;color:#3F5132;">Indicaciones importantes para tu clase</h2>
+      <ul style="margin:0;padding-left:20px;line-height:1.8;font-size:14px;color:#212426;">
+        <li style="margin-bottom:8px;"><strong>Ropa cómoda:</strong> Asiste con vestimenta deportiva cómoda que te permita moverte con libertad.</li>
+        <li style="margin-bottom:8px;"><strong>Puntualidad:</strong> Lo ideal es llegar <strong>10 minutos antes</strong> de tu horario agendado para recibirte y prepararte con calma.</li>
+        <li style="margin-bottom:8px;"><strong>Calcetines antideslizantes:</strong> Son indispensables para tu seguridad en el Reformer. Si no tienes calcetines antideslizantes, puedes adquirirlos directamente en el local (con un costo a consultar en recepción).</li>
+      </ul>
+
+      <p style="margin:22px 0 0;font-size:14px;line-height:1.7;color:#212426;">
+        Te esperamos en el estudio para disfrutar de tu sesión de Pilates Reformer.
+      </p>
+      <p style="margin:20px 0 0;">
+        <a href="{{ site_url }}" style="display:inline-block;background:#51604d;color:#f4f3e6;text-decoration:none;padding:12px 24px;border-radius:999px;font-weight:bold;font-size:14px;">
+          Ir a Cima Pilates
+        </a>
+      </p>
+      <p style="margin:18px 0 0;font-size:12px;color:#666666;line-height:1.6;">
+        Si tienes alguna duda o inconveniente, escríbenos a {{ reply_to_email }}.
+      </p>
     </div>
   </div>
 </body>
-
 </html>

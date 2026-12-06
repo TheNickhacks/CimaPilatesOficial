@@ -2227,10 +2227,12 @@ def public_single_class_booking(request):
 							full_student_name,
 							_format_session_label(class_session),
 							class_type_name="Clase Gratis Puertas Abiertas San Miguel (09/12–12/12)",
+							sede_address=class_session.sede_address,
+							is_free_class=True,
 						)
 						messages.success(
 							request,
-							f"¡Tu Clase Gratis de Puertas Abiertas en Sede {class_session.sede_label} ({_format_session_label(class_session)}) quedó confirmada!",
+							f"¡Tu Clase Gratis de Puertas Abiertas en Sede {class_session.sede_label} ({_format_session_label(class_session)}) quedó confirmada! Revisa tu correo con las indicaciones.",
 						)
 					elif single_class_booking.metodo_pago == PaymentMethod.COUPON:
 						send_single_class_confirmed_email(
@@ -2238,6 +2240,8 @@ def public_single_class_booking(request):
 							full_student_name,
 							_format_session_label(class_session),
 							class_type_name="Clase de Prueba Gratis (💅 Beneficio Style.plus x Cima.Pilates)",
+							sede_address=class_session.sede_address,
+							is_free_class=True,
 						)
 						messages.success(
 							request,

@@ -134,16 +134,31 @@ def send_class_reservation_confirmation_request_email(email, full_name, class_da
     )
 
 
-def send_single_class_confirmed_email(email, full_name, class_datetime_label, class_type_name="Clase Suelta", fail_silently=True):
+def send_single_class_confirmed_email(
+    email,
+    full_name,
+    class_datetime_label,
+    class_type_name="Clase Suelta",
+    sede_address="",
+    is_free_class=False,
+    fail_silently=True,
+):
     context = {
         "full_name": full_name,
         "class_datetime_label": class_datetime_label,
         "class_type_name": class_type_name,
+        "sede_address": sede_address,
+        "is_free_class": is_free_class,
         "site_url": settings.SITE_URL,
         "reply_to_email": settings.REPLY_TO_EMAIL,
     }
+    subject = (
+        "¡Tu Clase Gratis en Cima Pilates está confirmada!"
+        if is_free_class
+        else f"Confirmación de tu {class_type_name.lower()} en Cima Pilates"
+    )
     _send_email(
-        f"Confirmación de tu {class_type_name.lower()} en Cima Pilates",
+        subject,
         email,
         "emails/single_class_confirmed.txt",
         "emails/single_class_confirmed.html",
