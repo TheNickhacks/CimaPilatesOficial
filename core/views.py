@@ -4622,13 +4622,116 @@ def validate_plan_coupon_api(request):
 	})
 
 
+def sede_landing_view(request, sede="puente_alto"):
+	from django.conf import settings
+	sede = _normalize_sede(sede)
+	site_url = (getattr(settings, "SITE_URL", "") or request.build_absolute_uri("/")).rstrip("/")
+	if sede == "san_miguel":
+		context = {
+			"sede_code": "san_miguel",
+			"sede_schema_id": "sede-san-miguel",
+			"schema_name": "Cima Pilates — Sede San Miguel",
+			"sede_city": "San Miguel",
+			"breadcrumb_label": "Pilates en San Miguel",
+			"badge_label": "Nueva Sede San Miguel · Apertura Miércoles 09/12",
+			"seo_title": "Pilates en San Miguel | Cima Pilates Reformer · Metro El Llano",
+			"seo_description": "Clases de Pilates Reformer en San Miguel a pasos de Metro El Llano (Fernando Lazcano 1496-A, 2do Piso). Grupos reducidos de 5 personas por clase. Puertas Abiertas 09/12 al 12/12 con 1 clase gratis.",
+			"seo_keywords": "Pilates en San Miguel, Pilates Reformer San Miguel, Pilates Metro El Llano, estudio pilates San Miguel, Cima Pilates San Miguel, clases pilates reformer San Miguel",
+			"h1_title": "Pilates Reformer en San Miguel",
+			"hero_paragraph": "Nuestro nuevo estudio boutique en San Miguel llega a pasos de Metro El Llano con 5 máquinas Reformer, grupos ultra reducidos de 5 personas por clase y atención personalizada. Además, puedes usar tu plan vigente tanto en San Miguel como en Puente Alto.",
+			"street_address": "Fernando Lazcano 1496-A, 2do Piso",
+			"metro_label": "Metro El Llano (Línea 2) · San Miguel",
+			"capacity_headline": "5 personas por clase (5 Reformers)",
+			"capacity_subtext": "Atención personalizada en grupos ultra reducidos · Apertura 09/12.",
+			"hero_image": "img/hero-reformer.jpg",
+			"canonical_url": f"{site_url}/pilates-san-miguel/",
+			"opening_hours_json": json.dumps(["Mo,Fr 07:10-12:00", "Tu-Th 08:10-12:00", "Mo-Th 17:10-21:00", "Fr 16:10-21:00", "Sa 09:10-12:00"]),
+			"schedule_lines": [
+				{"label": "Mañana (AM)", "value": "Lunes y Viernes 07:10–12:00 hrs · Martes, Miércoles y Jueves 08:10–12:00 hrs"},
+				{"label": "Tarde (PM)", "value": "Lunes a Jueves 17:10–21:00 hrs · Viernes 16:10–21:00 hrs"},
+				{"label": "Sábado", "value": "09:10–12:00 hrs"},
+			],
+			"other_sede_name": "Pilates en Puente Alto",
+			"other_sede_url": reverse("core:sede_puente_alto"),
+			"faqs": [
+				{
+					"q": "¿Dónde queda Cima Pilates en San Miguel y cómo llegar en Metro?",
+					"a": "Estamos ubicados en Fernando Lazcano 1496-A, 2do Piso, comuna de San Miguel, a pasos de la estación Metro El Llano (Línea 2).",
+				},
+				{
+					"q": "¿Cuántas personas hay por clase en Pilates San Miguel?",
+					"a": "Trabajamos en grupos ultra reducidos de máximo 5 personas por clase en 5 máquinas Reformer para asegurar corrección postural y guía cercana.",
+				},
+				{
+					"q": "¿Cómo agendar una clase gratis o de prueba en San Miguel?",
+					"a": "Durante nuestras jornadas de Puertas Abiertas (09/12 al 12/12) puedes agendar 1 clase gratis por persona directamente en nuestra agenda online, o tomar una Clase de Prueba ($5.000) o Clase Suelta ($9.990).",
+				},
+				{
+					"q": "¿Puedo usar mi plan de Cima Pilates en San Miguel y Puente Alto?",
+					"a": "Sí. Puedes utilizar tu plan vigente en cualquiera de nuestras dos sucursales (San Miguel y Puente Alto) desde tu panel de alumna.",
+				},
+			],
+		}
+	else:
+		context = {
+			"sede_code": "puente_alto",
+			"sede_schema_id": "sede-puente-alto",
+			"schema_name": "Cima Pilates — Sede Puente Alto",
+			"sede_city": "Puente Alto",
+			"breadcrumb_label": "Pilates en Puente Alto",
+			"badge_label": "Sede Principal Puente Alto · Metro Sótero del Río",
+			"seo_title": "Pilates en Puente Alto | Cima Pilates Reformer · Metro Sótero del Río",
+			"seo_description": "Estudio boutique de Pilates Reformer en Puente Alto, Av. Concha y Toro 3346, Local 41 (4to Piso), a pasos de Metro Sótero del Río. 8 máquinas Reformer, clases guiadas y planes multi-sede.",
+			"seo_keywords": "Pilates en Puente Alto, Pilates Reformer Puente Alto, Pilates Metro Sótero del Río, estudio pilates Puente Alto, Cima Pilates Puente Alto, clases pilates reformer Puente Alto",
+			"h1_title": "Pilates Reformer en Puente Alto",
+			"hero_paragraph": "Nuestro estudio boutique en el corazón de Puente Alto ofrece clases guiadas de Pilates Reformer en 8 estaciones individuales, enfocadas en fuerza, postura y bienestar integral. A pasos de Metro Sótero del Río.",
+			"street_address": "Av. Concha y Toro 3346, Local 41 (4to Piso)",
+			"metro_label": "Metro Sótero del Río (Línea 4) · Puente Alto",
+			"capacity_headline": "8 máquinas Reformer",
+			"capacity_subtext": "Grupos reducidos de máximo 8 personas por clase con guía personalizada.",
+			"hero_image": "img/studio-room.jpg",
+			"canonical_url": f"{site_url}/pilates-puente-alto/",
+			"opening_hours_json": json.dumps(["Mo-Fr 07:10-12:00", "Mo-Fr 16:10-21:00", "Sa 09:10-14:00"]),
+			"schedule_lines": [
+				{"label": "Lunes a Viernes (AM)", "value": "07:10–12:00 hrs"},
+				{"label": "Lunes a Viernes (PM)", "value": "16:10–21:00 hrs"},
+				{"label": "Sábado", "value": "09:10–14:00 hrs"},
+			],
+			"other_sede_name": "Pilates en San Miguel",
+			"other_sede_url": reverse("core:sede_san_miguel"),
+			"faqs": [
+				{
+					"q": "¿Dónde queda Cima Pilates en Puente Alto?",
+					"a": "Estamos en Av. Concha y Toro 3346, Local 41 (4to Piso), Puente Alto, a pasos de la estación Metro Sótero del Río (Línea 4).",
+				},
+				{
+					"q": "¿Cuál es el valor de la Clase de Prueba y Clase Suelta en Puente Alto?",
+					"a": "La primera Clase de Prueba tiene un valor de $5.000 (1 por persona) y la Clase Suelta $9.990. También contamos con planes mensuales, trimestrales y semestrales.",
+				},
+				{
+					"q": "¿Qué debo llevar a mi clase de Pilates Reformer?",
+					"a": "Te recomendamos asistir con ropa cómoda, llegar idealmente 10 minutos antes y traer calcetines antideslizantes (si no tienes, puedes adquirirlos en recepción).",
+				},
+				{
+					"q": "¿Puedo usar mi plan de Puente Alto en la nueva sede San Miguel?",
+					"a": "Sí. Tu plan vigente sirve para agendar clases tanto en Sede Puente Alto como en Sede San Miguel (Metro El Llano).",
+				},
+			],
+		}
+	return render(request, "core/sede_landing.html", context)
+
+
 def robots_txt(request):
 	from django.conf import settings
 	site_url = (getattr(settings, "SITE_URL", "") or request.build_absolute_uri("/")).rstrip("/")
 	lines = [
-		"# robots.txt para Cima Pilates (Buscadores y Motores de IA)",
+		"# robots.txt para Cima Pilates (SEO Local Puente Alto + San Miguel y Motores de IA)",
 		"User-agent: *",
 		"Allow: /",
+		"Allow: /pilates-puente-alto/",
+		"Allow: /pilates-san-miguel/",
+		"Allow: /agenda/clase-suelta/",
+		"Allow: /llms.txt",
 		"Disallow: /dashboard/",
 		"Disallow: /admin/",
 		"Disallow: /dev-switch/",
@@ -4637,10 +4740,21 @@ def robots_txt(request):
 		"Disallow: /cuentas/perfil/",
 		"Disallow: /cuentas/salir/",
 		"",
-		"# Acceso explícito a buscadores y asistentes de IA",
+		"# Buscadores principales (Google, Bing, Apple, DuckDuckGo)",
 		"User-agent: Googlebot",
 		"Allow: /",
+		"Allow: /pilates-puente-alto/",
+		"Allow: /pilates-san-miguel/",
 		"",
+		"User-agent: Bingbot",
+		"Allow: /",
+		"Allow: /pilates-puente-alto/",
+		"Allow: /pilates-san-miguel/",
+		"",
+		"User-agent: Applebot",
+		"Allow: /",
+		"",
+		"# Rastreadores y Motores de IA (ChatGPT, Claude, Perplexity, Gemini)",
 		"User-agent: Google-Extended",
 		"Allow: /",
 		"",
@@ -4663,6 +4777,7 @@ def robots_txt(request):
 		"Allow: /",
 		"",
 		f"Sitemap: {site_url}/sitemap.xml",
+		f"# Identificadores de sede: {site_url}/pilates-puente-alto/ | {site_url}/pilates-san-miguel/",
 		f"# Información estructurada para IA: {site_url}/llms.txt",
 		"",
 	]
@@ -4675,13 +4790,15 @@ def sitemap_xml(request):
 	today_iso = timezone.localdate().isoformat()
 	urls = [
 		(f"{site_url}/", "daily", "1.0"),
+		(f"{site_url}/pilates-puente-alto/", "daily", "0.95"),
+		(f"{site_url}/pilates-san-miguel/", "daily", "0.95"),
 		(f"{site_url}/agenda/clase-suelta/?tipo=prueba", "daily", "0.9"),
-		(f"{site_url}/agenda/clase-suelta/?tipo=suelta", "daily", "0.8"),
+		(f"{site_url}/agenda/clase-suelta/?tipo=suelta", "daily", "0.85"),
 		(f"{site_url}/agenda/clase-suelta/?tipo=gratis&amp;sede=san_miguel", "daily", "0.95"),
 		(f"{site_url}/cuentas/registro/", "weekly", "0.8"),
 		(f"{site_url}/cuentas/ingresar/", "monthly", "0.5"),
 		(f"{site_url}/cuentas/terminos/", "monthly", "0.4"),
-		(f"{site_url}/llms.txt", "weekly", "0.7"),
+		(f"{site_url}/llms.txt", "weekly", "0.75"),
 	]
 	xml_items = []
 	for loc, changefreq, priority in urls:
@@ -4737,6 +4854,8 @@ def llms_txt(request):
 
 ## Enlaces Principales
 - Sitio Web: {site_url}/
+- Pilates en Puente Alto (Sede Principal): {site_url}/pilates-puente-alto/
+- Pilates en San Miguel (Nueva Sede Metro El Llano): {site_url}/pilates-san-miguel/
 - Agendar Clase de Prueba: {site_url}/agenda/clase-suelta/?tipo=prueba
 - Agendar Clase Suelta: {site_url}/agenda/clase-suelta/?tipo=suelta
 - Agendar Clase Gratis Puertas Abiertas San Miguel (09/12–12/12): {site_url}/agenda/clase-suelta/?tipo=gratis&sede=san_miguel

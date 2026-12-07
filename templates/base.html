@@ -9,7 +9,7 @@
   <meta name="description"
     content="{% block meta_description %}Cima Pilates SpA — Estudios boutique de Pilates Reformer en Puente Alto (Metro Sótero del Río) y San Miguel (Metro El Llano, 5 personas por clase). Usa tu plan vigente en ambas sucursales.{% endblock %}" />
   <meta name="keywords"
-    content="Pilates Reformer, Cima Pilates, Pilates Puente Alto, Pilates San Miguel, Metro El Llano, Metro Sótero del Río, clases de pilates reformer Santiago, estudio boutique pilates" />
+    content="{% block meta_keywords %}Pilates Reformer, Cima Pilates, Pilates en Puente Alto, Pilates en San Miguel, Pilates Metro El Llano, Pilates Metro Sótero del Río, clases de pilates reformer Santiago, estudio boutique pilates{% endblock %}" />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <link rel="canonical" href="{{ request.build_absolute_uri }}" />
 
@@ -17,8 +17,8 @@
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="es_CL" />
   <meta property="og:site_name" content="Cima Pilates" />
-  <meta property="og:title" content="Cima Pilates | Estudios de Pilates Reformer en Puente Alto y San Miguel" />
-  <meta property="og:description" content="Clases guiadas de Pilates Reformer en grupos reducidos. Sede Puente Alto (8 Reformers) y Nueva Sede San Miguel en Metro El Llano (5 personas por clase). Puertas Abiertas del 09/12 al 12/12." />
+  <meta property="og:title" content="{% block og_title %}Cima Pilates | Pilates Reformer en Puente Alto y San Miguel{% endblock %}" />
+  <meta property="og:description" content="{% block og_description %}Clases guiadas de Pilates Reformer en grupos reducidos. Sede Puente Alto (8 Reformers) y Nueva Sede San Miguel en Metro El Llano (5 personas por clase). Puertas Abiertas del 09/12 al 12/12.{% endblock %}" />
   <meta property="og:url" content="{{ request.build_absolute_uri }}" />
   <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'img/hero-reformer.jpg' %}" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -26,15 +26,17 @@
   <meta name="twitter:description" content="Estudios boutique de Pilates Reformer en Puente Alto y San Miguel (Metro El Llano). Agenda online y usa tu plan en cualquiera de nuestras sucursales." />
 
   <!-- Datos Estructurados JSON-LD (Schema.org para Google y Motores de IA) -->
+  {% block extra_head %}
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@graph": [
       {
         "@type": "ExerciseGym",
+        "@id": "{{ request.scheme }}://{{ request.get_host }}/pilates-puente-alto/#sede-puente-alto",
         "name": "Cima Pilates — Sede Puente Alto",
-        "description": "Estudio boutique de Pilates Reformer enfocado en el bienestar de la mujer. 8 máquinas Reformer.",
-        "url": "{{ request.scheme }}://{{ request.get_host }}/",
+        "description": "Estudio boutique de Pilates Reformer en Puente Alto a pasos de Metro Sótero del Río. 8 máquinas Reformer.",
+        "url": "{{ request.scheme }}://{{ request.get_host }}/pilates-puente-alto/",
         "image": "{{ request.scheme }}://{{ request.get_host }}{% static 'img/studio-room.jpg' %}",
         "address": {
           "@type": "PostalAddress",
@@ -47,9 +49,10 @@
       },
       {
         "@type": "ExerciseGym",
+        "@id": "{{ request.scheme }}://{{ request.get_host }}/pilates-san-miguel/#sede-san-miguel",
         "name": "Cima Pilates — Sede San Miguel",
-        "description": "Estudio boutique de Pilates Reformer a pasos de Metro El Llano. Grupos reducidos de 5 personas por clase (5 máquinas Reformer).",
-        "url": "{{ request.scheme }}://{{ request.get_host }}/#estudio-san-miguel",
+        "description": "Estudio boutique de Pilates Reformer en San Miguel a pasos de Metro El Llano. Grupos reducidos de 5 personas por clase (5 máquinas Reformer).",
+        "url": "{{ request.scheme }}://{{ request.get_host }}/pilates-san-miguel/",
         "image": "{{ request.scheme }}://{{ request.get_host }}{% static 'img/hero-reformer.jpg' %}",
         "address": {
           "@type": "PostalAddress",
@@ -63,6 +66,7 @@
     ]
   }
   </script>
+  {% endblock %}
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -247,11 +251,11 @@
           <p class="text-xs font-medium uppercase tracking-luxe text-sand">Nuestras Sedes y Horarios</p>
           <ul class="mt-4 space-y-2.5 text-sm text-crema/75">
             <li>
-              <strong class="text-crema">Puente Alto:</strong> Av. Concha y Toro 3346, Local 41 (4to Piso) · Metro Sótero del Río
+              <a href="{% url 'core:sede_puente_alto' %}" class="hover:text-sand"><strong class="text-crema">Pilates en Puente Alto:</strong></a> Av. Concha y Toro 3346, Local 41 (4to Piso) · Metro Sótero del Río
               <span class="block text-xs text-crema/65 mt-0.5">Lun–Vie 07:10–12:00 y 16:10–21:00 · Sáb 09:10–14:00 hrs</span>
             </li>
             <li>
-              <strong class="text-sand">San Miguel (09/12):</strong> Fernando Lazcano 1496-A, 2do Piso · Metro El Llano
+              <a href="{% url 'core:sede_san_miguel' %}" class="hover:text-white"><strong class="text-sand">Pilates en San Miguel (09/12):</strong></a> Fernando Lazcano 1496-A, 2do Piso · Metro El Llano
               <span class="block text-xs text-crema/65 mt-0.5">AM: Lun y Vie 07:10–12:00 / Mar–Jue 08:10–12:00 · PM: Lun–Jue 17:10–21:00 / Vie 16:10–21:00 · Sáb 09:10–12:00 hrs</span>
             </li>
           </ul>

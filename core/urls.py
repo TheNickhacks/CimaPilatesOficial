@@ -6,6 +6,8 @@ app_name = "core"
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("pilates-puente-alto/", views.sede_landing_view, {"sede": "puente_alto"}, name="sede_puente_alto"),
+    path("pilates-san-miguel/", views.sede_landing_view, {"sede": "san_miguel"}, name="sede_san_miguel"),
     path("robots.txt", views.robots_txt, name="robots_txt"),
     path("sitemap.xml", views.sitemap_xml, name="sitemap_xml"),
     path("llms.txt", views.llms_txt, name="llms_txt"),

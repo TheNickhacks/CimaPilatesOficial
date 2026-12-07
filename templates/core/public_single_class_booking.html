@@ -23,6 +23,15 @@
         document.getElementById('{{ single_class_booking_form.codigo_cupon.id_for_label }}')?.focus();
         return false;
       }
+      if (!this.isGratis && this.metodo === 'transferencia' && (!this.cuponInput || this.cuponInput.trim().length === 0)) {
+        const fileInput = document.getElementById('{{ single_class_booking_form.comprobante.id_for_label }}');
+        if (fileInput && (!fileInput.files || fileInput.files.length === 0)) {
+          e.preventDefault();
+          alert('Para pagar por transferencia bancaria debes adjuntar tu comprobante de pago antes de continuar (o cambia la forma de pago a Link de pago SumUp).');
+          fileInput.focus();
+          return false;
+        }
+      }
       this.cuponError = false;
       if (!this.confirmedSubmit) {
         e.preventDefault();
@@ -330,12 +339,17 @@
         </div>
       </div>
 
-      {% if single_class_booking_form.non_field_errors %}
+      {% if single_class_booking_form.errors %}
       <div
-        class="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 sm:mt-4 sm:rounded-2xl sm:px-4 sm:py-3 sm:text-sm">
-        {% for error in single_class_booking_form.non_field_errors %}
-        <p>{{ error }}</p>
-        {% endfor %}
+        class="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700 sm:mt-4 sm:rounded-2xl sm:px-4 sm:py-3 sm:text-sm">
+        <p class="font-bold">Revisa los siguientes campos antes de continuar:</p>
+        <ul class="mt-1 list-disc pl-5 space-y-0.5">
+          {% for field, errors in single_class_booking_form.errors.items %}
+            {% for error in errors %}
+              <li>{{ error }}</li>
+            {% endfor %}
+          {% endfor %}
+        </ul>
       </div>
       {% endif %}
 

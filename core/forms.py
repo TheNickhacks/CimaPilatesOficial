@@ -480,6 +480,16 @@ class SingleClassPublicBookingForm(forms.Form):
 		)
 		self.session = None
 		self.coupon_obj = None
+		initial_tipo = (
+			(self.data.get("tipo_clase") if self.is_bound else None)
+			or (self.initial.get("tipo_clase") if self.initial else None)
+			or "prueba"
+		).strip().lower()
+		if initial_tipo == "suelta":
+			self.fields["metodo_pago"].choices = [
+				("transferencia", "Transferencia bancaria"),
+				("link_pago", "Link de pago (SumUp)"),
+			]
 
 	def clean_session_id(self):
 		session_id = self.cleaned_data["session_id"]
@@ -580,8 +590,12 @@ class SingleClassPublicBookingForm(forms.Form):
 		elif metodo_pago != PaymentMethod.COUPON:
 			if not cleaned_data.get("metodo_pago"):
 				cleaned_data["metodo_pago"] = PaymentMethod.TRANSFER
-			if not self.files.get("comprobante") and not cleaned_data.get("comprobante"):
-				self.add_error("comprobante", "Debes adjuntar el comprobante de pago (o ingresar un cupón válido de primera clase gratis).")
+			if (
+				cleaned_data["metodo_pago"] == PaymentMethod.TRANSFER
+				and not self.files.get("comprobante")
+				and not cleaned_data.get("comprobante")
+			):
+				self.add_error("comprobante", "Debes adjuntar el comprobante de pago por transferencia bancaria (o elegir pago con SumUp / cupón).")
 
 		if is_trial:
 			from datetime import time, timezone as dt_timezone

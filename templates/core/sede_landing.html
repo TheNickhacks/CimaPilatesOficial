@@ -1,0 +1,177 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}{{ seo_title }}{% endblock %}
+{% block meta_description %}{{ seo_description }}{% endblock %}
+{% block meta_keywords %}{{ seo_keywords }}{% endblock %}
+{% block og_title %}{{ seo_title }}{% endblock %}
+{% block og_description %}{{ seo_description }}{% endblock %}
+
+{% block extra_head %}
+  <meta name="geo.region" content="CL-RM" />
+  <meta name="geo.placename" content="{{ sede_city }}, Santiago, Chile" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "ExerciseGym",
+        "@id": "{{ canonical_url }}#{{ sede_schema_id }}",
+        "name": "{{ schema_name }}",
+        "description": "{{ seo_description }}",
+        "url": "{{ canonical_url }}",
+        "image": "{{ request.scheme }}://{{ request.get_host }}{% static hero_image %}",
+        "priceRange": "$$",
+        "areaServed": {
+          "@type": "City",
+          "name": "{{ sede_city }}"
+        },
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "{{ street_address }}",
+          "addressLocality": "{{ sede_city }}",
+          "addressRegion": "Región Metropolitana",
+          "addressCountry": "CL"
+        },
+        "openingHours": {{ opening_hours_json|safe }},
+        "sameAs": ["https://www.instagram.com/cima.pilates/"]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {% for faq in faqs %}
+          {
+            "@type": "Question",
+            "name": "{{ faq.q|escapejs }}",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "{{ faq.a|escapejs }}"
+            }
+          }{% if not forloop.last %},{% endif %}
+          {% endfor %}
+        ]
+      }
+    ]
+  }
+  </script>
+{% endblock %}
+
+{% block content %}
+<div class="bg-crema text-charcoal">
+  <!-- Hero Local SEO -->
+  <section class="mx-auto max-w-7xl px-5 py-14 lg:px-8 lg:py-20">
+    <div class="grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
+      <div>
+        <nav aria-label="Breadcrumb" class="text-xs font-medium text-charcoal/60 mb-4">
+          <a href="{% url 'core:home' %}" class="hover:text-olive">Inicio</a>
+          <span class="mx-1.5">/</span>
+          <span class="font-semibold text-olive">{{ breadcrumb_label }}</span>
+        </nav>
+
+        <span class="inline-flex items-center gap-2 rounded-full bg-forest px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-sand">
+          📍 {{ badge_label }}
+        </span>
+
+        <h1 class="mt-5 font-serif text-4xl font-light leading-tight text-forest sm:text-5xl">
+          {{ h1_title }}
+        </h1>
+
+        <p class="mt-5 text-base leading-relaxed text-charcoal/80 max-w-2xl">
+          {{ hero_paragraph }}
+        </p>
+
+        <div class="mt-6 grid gap-3 sm:grid-cols-2 max-w-2xl">
+          <div class="rounded-2xl border border-olive/15 bg-white p-4 shadow-sm">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-olive-gold">Dirección y Metro</p>
+            <p class="mt-1 text-sm font-bold text-charcoal">{{ street_address }}, {{ sede_city }}</p>
+            <p class="mt-1 text-xs text-charcoal/70">🚇 {{ metro_label }}</p>
+          </div>
+          <div class="rounded-2xl border border-olive/15 bg-white p-4 shadow-sm">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-olive-gold">Grupos Reducidos</p>
+            <p class="mt-1 text-sm font-bold text-charcoal">{{ capacity_headline }}</p>
+            <p class="mt-1 text-xs text-charcoal/70">{{ capacity_subtext }}</p>
+          </div>
+        </div>
+
+        <div class="mt-8 flex flex-wrap gap-3">
+          {% if sede_code == 'san_miguel' %}
+            <a href="{% url 'core:public_single_class_booking' %}?tipo=gratis&sede=san_miguel"
+              class="rounded-full bg-terracota px-6 py-3.5 text-xs font-black uppercase tracking-wider text-white shadow-md transition hover:brightness-110">
+              🎁 Clase Gratis Puertas Abiertas (09/12–12/12)
+            </a>
+          {% endif %}
+          <a href="{% url 'core:public_single_class_booking' %}?tipo=prueba&sede={{ sede_code }}"
+            class="rounded-full bg-forest px-6 py-3.5 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition hover:bg-olive">
+            Agendar Clase de Prueba ($5.000)
+          </a>
+          <a href="{% url 'core:public_single_class_booking' %}?tipo=suelta&sede={{ sede_code }}"
+            class="rounded-full border border-forest/30 bg-white px-6 py-3.5 text-xs font-bold uppercase tracking-wider text-forest transition hover:bg-forest hover:text-white">
+            Clase Suelta ($9.990)
+          </a>
+          <a href="{% url 'accounts:signup_student' %}?sede={{ sede_code }}"
+            class="rounded-full border border-terracota/40 bg-white px-6 py-3.5 text-xs font-bold uppercase tracking-wider text-terracota transition hover:bg-terracota hover:text-white">
+            Registrarme en {{ sede_city }}
+          </a>
+        </div>
+      </div>
+
+      <div class="overflow-hidden rounded-[2rem] border border-forest/10 bg-white shadow-xl aspect-[4/5] max-h-[520px]">
+        <img src="{% static hero_image %}" alt="{{ h1_title }} - Cima Pilates" class="h-full w-full object-cover object-center" />
+      </div>
+    </div>
+  </section>
+
+  <!-- Horarios y Beneficio Multi-Sede -->
+  <section class="border-t border-forest/10 bg-white py-14">
+    <div class="mx-auto max-w-7xl px-5 lg:px-8">
+      <div class="grid gap-8 lg:grid-cols-2">
+        <div class="rounded-[2rem] border border-olive/15 bg-crema/60 p-8">
+          <p class="text-xs font-bold uppercase tracking-luxe text-olive-gold">Horarios de atención</p>
+          <h2 class="mt-2 font-serif text-3xl text-forest">Horarios Pilates Reformer en {{ sede_city }}</h2>
+          <ul class="mt-5 space-y-3 text-sm text-charcoal/85">
+            {% for h in schedule_lines %}
+              <li class="flex items-start gap-2.5">
+                <span class="text-olive font-bold">✓</span>
+                <span><strong>{{ h.label }}:</strong> {{ h.value }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+
+        <div class="rounded-[2rem] border border-forest/15 bg-forest p-8 text-crema flex flex-col justify-between">
+          <div>
+            <p class="text-xs font-bold uppercase tracking-luxe text-sand">Plan Multi-Sede</p>
+            <h2 class="mt-2 font-serif text-3xl text-white">Puedes utilizar tu plan vigente en cualquiera de nuestras sucursales</h2>
+            <p class="mt-4 text-sm leading-relaxed text-crema/85">
+              Al contratar un plan mensual, trimestral o semestral en Cima Pilates puedes agendar tus clases tanto en <strong>Puente Alto (Metro Sótero del Río)</strong> como en <strong>San Miguel (Metro El Llano)</strong> desde el mismo panel de alumna.
+            </p>
+          </div>
+          <div class="mt-6 flex flex-wrap gap-3">
+            <a href="{% url 'core:home' %}#planes" class="rounded-full bg-sand px-5 py-2.5 text-xs font-black uppercase tracking-wider text-charcoal hover:bg-white transition">
+              Ver Planes y Precios
+            </a>
+            <a href="{{ other_sede_url }}" class="rounded-full border border-crema/35 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-crema hover:bg-white/10 transition">
+              Ver {{ other_sede_name }} →
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Preguntas Frecuentes Locales (SEO + IA) -->
+  <section class="border-t border-forest/10 bg-crema py-14">
+    <div class="mx-auto max-w-4xl px-5 lg:px-8">
+      <p class="text-center text-xs font-bold uppercase tracking-luxe text-olive-gold">Preguntas Frecuentes</p>
+      <h2 class="mt-2 text-center font-serif text-3xl text-forest">Todo sobre Pilates en {{ sede_city }}</h2>
+      <div class="mt-8 space-y-4">
+        {% for faq in faqs %}
+          <div class="rounded-2xl border border-olive/15 bg-white p-6 shadow-sm">
+            <h3 class="font-serif text-xl text-forest">{{ faq.q }}</h3>
+            <p class="mt-2 text-sm leading-relaxed text-charcoal/80">{{ faq.a }}</p>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
