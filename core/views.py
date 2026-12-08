@@ -761,8 +761,10 @@ def _generate_day_slots(day, sede="puente_alto"):
 		yield _combine_local_datetime(day, start_time), _combine_local_datetime(day, end_time)
 
 
-CORI_TEACHER_EMAIL = "coriarayaflores@gmail.com"
-CORI_VISIBLE_WEEKDAYS = {0, 4, 5}  # Lunes (0), Viernes (4), Sábado (5)
+TEACHER_EMAIL_VISIBLE_WEEKDAYS = {
+	"coriarayaflores@gmail.com": {0, 4, 5},  # Lunes (0), Viernes (4), Sábado (5)
+	"victoriamov3@gmail.com": {1, 2, 3},     # Martes (1), Miércoles (2), Jueves (3)
+}
 
 
 def _get_teacher_display_for_session(class_session, teachers=None, monthly_shifts=None, is_student_view=False):
@@ -803,29 +805,30 @@ def _get_teacher_display_for_session(class_session, teachers=None, monthly_shift
 		)
 		matching_teachers = [s.teacher for s in matching_shifts if getattr(s, "teacher", None)]
 
-	# Regla específica para coriarayaflores@gmail.com: visible únicamente Lunes (0), Viernes (4) y Sábado (5) en su sede
-	if weekday not in CORI_VISIBLE_WEEKDAYS:
-		matching_teachers = [
-			t for t in matching_teachers
-			if (getattr(t, "email", "") or "").strip().lower() != CORI_TEACHER_EMAIL
-		]
-	else:
-		cori_teacher = next(
-			(
-				t for t in (teachers if teachers is not None else [])
-				if (getattr(t, "email", "") or "").strip().lower() == CORI_TEACHER_EMAIL
-				and _normalize_sede(getattr(t, "sede_preferencia", "puente_alto")) == session_sede
-			),
-			None,
-		)
-		if cori_teacher is None and teachers is None:
-			cori_teacher = User.objects.filter(
-				email__iexact=CORI_TEACHER_EMAIL,
-				role=UserRole.TEACHER,
-				sede_preferencia=session_sede,
-			).first()
-		if cori_teacher is not None and all(t.id != cori_teacher.id for t in matching_teachers):
-			matching_teachers.append(cori_teacher)
+	# Reglas específicas de visibilidad por día de la semana (coriarayaflores@gmail.com y victoriamov3@gmail.com)
+	for special_email, allowed_weekdays in TEACHER_EMAIL_VISIBLE_WEEKDAYS.items():
+		if weekday not in allowed_weekdays:
+			matching_teachers = [
+				t for t in matching_teachers
+				if (getattr(t, "email", "") or "").strip().lower() != special_email
+			]
+		else:
+			special_teacher = next(
+				(
+					t for t in (teachers if teachers is not None else [])
+					if (getattr(t, "email", "") or "").strip().lower() == special_email
+					and _normalize_sede(getattr(t, "sede_preferencia", "puente_alto")) == session_sede
+				),
+				None,
+			)
+			if special_teacher is None and teachers is None:
+				special_teacher = User.objects.filter(
+					email__iexact=special_email,
+					role=UserRole.TEACHER,
+					sede_preferencia=session_sede,
+				).first()
+			if special_teacher is not None and all(t.id != special_teacher.id for t in matching_teachers):
+				matching_teachers.append(special_teacher)
 
 	# Regla específica de profesoras AM aplica únicamente a Sede Puente Alto
 	if session_sede == "puente_alto" and shift_kind in (TeacherShiftKind.AM, "am"):
@@ -839,9 +842,13 @@ def _get_teacher_display_for_session(class_session, teachers=None, monthly_shift
 			if not isidora_teacher and sede_teachers:
 				isidora_teacher = next((t for t in sede_teachers if "isidor" in (t.get_full_name() or t.email).lower()), None)
 			base_name = (isidora_teacher.get_full_name() or isidora_teacher.email) if isidora_teacher else "Isidora Montero"
-			cori_in_list = next((t for t in matching_teachers if (getattr(t, "email", "") or "").strip().lower() == CORI_TEACHER_EMAIL), None)
-			if cori_in_list and weekday in CORI_VISIBLE_WEEKDAYS:
-				return f"{base_name}, {cori_in_list.get_full_name() or cori_in_list.email}"
+			extra_specials = [
+				(t.get_full_name() or t.email)
+				for t in matching_teachers
+				if (getattr(t, "email", "") or "").strip().lower() in TEACHER_EMAIL_VISIBLE_WEEKDAYS
+			]
+			if extra_specials:
+				return ", ".join([base_name, *extra_specials])
 			return base_name
 		# Martes (1) y Miércoles (2) -> Profesora Francisca Beltrán
 		elif weekday in (1, 2):
@@ -932,8 +939,8 @@ def _teacher_has_access_to_session(teacher, class_session, monthly_shift_set=Non
 	shift_key = _get_teacher_month_key_from_session(class_session)
 	if shift_key is None:
 		return False
-	# coriarayaflores@gmail.com puede ver ambos bloques (AM, PM y Sábado) de su sede para organizar su agenda
-	if (getattr(teacher, "email", "") or "").strip().lower() == CORI_TEACHER_EMAIL:
+	# Profesoras con regla fija semanal pueden ver ambos bloques (AM, PM y Sábado) de su sede para organizar su agenda
+	if (getattr(teacher, "email", "") or "").strip().lower() in TEACHER_EMAIL_VISIBLE_WEEKDAYS:
 		return True
 	if monthly_shift_set is None:
 		monthly_shift_set = _get_teacher_monthly_shift_set(teacher)
