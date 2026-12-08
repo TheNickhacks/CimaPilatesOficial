@@ -187,8 +187,8 @@
                                 Bloqueada
                               </span>
                             {% else %}
-                              <span class="shrink-0 self-start rounded-full px-2 py-0.5 text-[9px] font-medium uppercase tracking-wider leading-none {% if slot.student_count %}{% if slot.is_selected %}bg-ivory/15 text-ivory{% else %}bg-olive/10 text-olive{% endif %}{% else %}{% if slot.is_selected %}bg-ivory/10 text-ivory{% else %}bg-cloud/70 text-charcoal/70{% endif %}{% endif %}">
-                                {% if slot.student_count %}Con alumnas{% else %}Sin alumnas{% endif %}
+                              <span class="shrink-0 self-start rounded-full px-2 py-0.5 text-[9px] font-medium uppercase tracking-wider leading-none {% if slot.has_attendees %}{% if slot.is_selected %}bg-ivory/15 text-ivory{% else %}bg-olive/10 text-olive{% endif %}{% else %}{% if slot.is_selected %}bg-ivory/10 text-ivory{% else %}bg-cloud/70 text-charcoal/70{% endif %}{% endif %}">
+                                {% if slot.has_attendees %}Con alumnas{% else %}Sin alumnas{% endif %}
                               </span>
                             {% endif %}
                           </div>
@@ -199,9 +199,9 @@
                             </div>
                           {% else %}
                             <div class="mt-4 space-y-1 text-xs {% if slot.is_selected %}text-ivory/80{% else %}text-charcoal/60{% endif %}">
-                              <p>{{ slot.student_count }} alumnas</p>
+                              <p class="font-medium">{{ slot.active_attendees_count }} alumna(s) agendada(s)</p>
                               <p>{{ slot.attendance_present_count }} presentes marcadas</p>
-                              {% if slot.single_class_count %}<p>{{ slot.single_class_count }} clase(s) suelta(s)</p>{% endif %}
+                              {% if slot.single_class_count %}<p>{{ slot.single_class_count }} suelta/prueba/gratis</p>{% endif %}
                             </div>
                           {% endif %}
                         </a>

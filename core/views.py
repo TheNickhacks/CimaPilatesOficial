@@ -1177,6 +1177,8 @@ def _build_teacher_schedule_context(teacher, selected_session_id=None, selected_
 				"present": getattr(booking, "asistio", False),
 				"is_blocked_spot": is_blocked_spot,
 			})
+		real_single_count = sum(1 for item in attendees_list if item["type"] == "Clase suelta")
+		active_attendees_count = len(student_reservations) + real_single_count
 		schedule_days[-1]["slots"].append(
 			{
 				"session": session,
@@ -1187,7 +1189,9 @@ def _build_teacher_schedule_context(teacher, selected_session_id=None, selected_
 				"starts_at_local": local_start,
 				"ends_at_local": local_end,
 				"student_count": len(student_reservations),
-				"single_class_count": len(capacity_maps["single_class_by_session"][session.id]),
+				"single_class_count": real_single_count,
+				"active_attendees_count": active_attendees_count,
+				"has_attendees": active_attendees_count > 0,
 				"total_count": capacity_maps["total_by_session"][session.id],
 				"attendance_present_count": present_count,
 				"capacity_left": max(session.capacidad_maxima - capacity_maps["total_by_session"][session.id], 0),
