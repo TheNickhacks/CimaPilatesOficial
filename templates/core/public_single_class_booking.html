@@ -68,8 +68,6 @@
             <a href="?tipo=suelta{% if selected_sede %}&sede={{ selected_sede }}{% endif %}{% if selected_single_class_session %}&session={{ selected_single_class_session.id }}{% endif %}"
               class="rounded-full px-3 py-1 transition-colors {% if tipo_clase == 'suelta' %}bg-butter text-charcoal font-semibold{% else %}text-ivory/80 hover:text-ivory{% endif %}">Clase
               Suelta $9.990</a>
-            <a href="?tipo=gratis&sede=san_miguel"
-              class="rounded-full px-3 py-1 transition-colors {% if tipo_clase == 'gratis' %}bg-butter text-charcoal font-bold{% else %}text-butter hover:text-ivory{% endif %}">✨ Clase Gratis San Miguel (09/12–12/12)</a>
           </div>
         </div>
         <h1 class="mt-4 font-serif text-4xl font-light leading-tight">{{ class_title }}{% if sede_selected %} · {{ selected_sede_meta.full_label }}{% endif %}</h1>

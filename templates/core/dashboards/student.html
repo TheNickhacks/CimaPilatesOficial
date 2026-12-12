@@ -13,7 +13,38 @@
            cuponValidando: false,
            cuponMensaje: '',
            cuponError: '',
+           tieneGiftcard: {{ open_giftcard_tab|yesno:'true,false' }},
+           giftcardCode: '',
+           giftcardValidando: false,
+           giftcardInfo: null,
+           giftcardError: '',
            submitting: false,
+           async validarGiftcard() {
+             const code = (this.giftcardCode || '').trim().toUpperCase();
+             if (!code) {
+               this.giftcardError = 'Ingresa o pega el código de tu Giftcard.';
+               this.giftcardInfo = null;
+               return;
+             }
+             this.giftcardValidando = true;
+             this.giftcardError = '';
+             this.giftcardInfo = null;
+             try {
+               const resp = await fetch(`/api/validar-giftcard/?codigo=${encodeURIComponent(code)}`);
+               const data = await resp.json();
+               if (data.valid) {
+                 this.giftcardInfo = data;
+                 this.giftcardError = '';
+               } else {
+                 this.giftcardInfo = null;
+                 this.giftcardError = data.message || 'No pudimos validar esta Giftcard.';
+               }
+             } catch (err) {
+               this.giftcardError = 'Error al validar el código. Intenta nuevamente.';
+             } finally {
+               this.giftcardValidando = false;
+             }
+           },
            async validarCupon() {
              const code = (this.cuponPlan || '').trim().toUpperCase();
              if (!code) {
@@ -305,7 +336,88 @@
         </div>
       </div>
 
-      <div class="mt-5 space-y-3">
+      <!-- SECCIÓN CANJE DE GIFTCARD ($0) -->
+      <div class="mt-5 rounded-[1.5rem] border-2 border-terracota/30 bg-[#fff8f3] p-5">
+        <div class="flex items-center justify-between gap-2">
+          <label class="flex items-center gap-3 cursor-pointer select-none">
+            <input type="checkbox"
+                   x-model="tieneGiftcard"
+                   @change="if (!tieneGiftcard) { giftcardCode = ''; giftcardInfo = null; giftcardError = ''; }"
+                   class="h-4 w-4 rounded border-terracota/40 text-terracota focus:ring-terracota accent-terracota" />
+            <span class="text-sm font-bold text-charcoal">🎁 Tengo una giftcard</span>
+          </label>
+          <span class="rounded-full bg-terracota/15 px-3 py-1 text-[11px] font-bold text-terracota">Canje $0</span>
+        </div>
+
+        <div x-show="tieneGiftcard" x-cloak class="mt-4 border-t border-terracota/15 pt-4 space-y-3">
+          <p class="text-xs text-charcoal/80">
+            Ingresa o pega el código que recibiste en tu correo (ej: <strong>GC-XXXX-XXXX</strong>) para ver tu regalo y activarlo sin costo.
+          </p>
+          <div class="flex gap-2">
+            <input type="text"
+                   x-model="giftcardCode"
+                   @input="giftcardInfo = null; giftcardError = '';"
+                   @keydown.enter.prevent="validarGiftcard()"
+                   placeholder="Ej: GC-XXXX-XXXX"
+                   autocomplete="off"
+                   class="block w-full rounded-2xl border border-terracota/30 bg-white px-4 py-3 text-sm font-mono uppercase text-charcoal outline-none focus:border-terracota focus:ring-2 focus:ring-terracota/15" />
+            <button type="button"
+                    @click="validarGiftcard()"
+                    :disabled="giftcardValidando || !giftcardCode.trim()"
+                    class="shrink-0 rounded-2xl bg-terracota px-5 py-3 text-sm font-bold text-white transition hover:brightness-110 disabled:opacity-50">
+              <span x-show="!giftcardValidando">Validar</span>
+              <span x-show="giftcardValidando" x-cloak>Validando...</span>
+            </button>
+          </div>
+
+          <div x-show="giftcardError" x-cloak class="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700" x-text="giftcardError"></div>
+
+          <template x-if="giftcardInfo">
+            <form method="post" action="{% url 'core:student_dashboard' %}" class="rounded-2xl border border-olive/25 bg-white p-5 shadow-sm space-y-3">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="redeem_giftcard" />
+              <input type="hidden" name="codigo_giftcard" :value="giftcardInfo.code" />
+
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">✓ Giftcard válida</span>
+                <span class="font-mono text-xs font-bold text-olive" x-text="giftcardInfo.code"></span>
+              </div>
+
+              <div>
+                <p class="font-serif text-xl font-semibold text-charcoal" x-text="giftcardInfo.plan_name"></p>
+                <p class="mt-1 text-xs text-charcoal/75">
+                  Regalo de <strong x-text="giftcardInfo.buyer_name"></strong> · Diseño <span x-text="giftcardInfo.design_name"></span>
+                </p>
+              </div>
+
+              <div class="grid gap-2 rounded-xl bg-olive/5 p-3.5 text-xs text-charcoal sm:grid-cols-2">
+                <p><strong>Clases incluidas:</strong> <span x-text="giftcardInfo.base_classes + ' base + ' + giftcardInfo.bonus_classes + ' extra = ' + giftcardInfo.total_classes + ' clases'"></span></p>
+                <p><strong>Vigencia de canje:</strong> <span x-text="'Hasta ' + giftcardInfo.expires_label"></span></p>
+                <p class="sm:col-span-2 text-charcoal/75" x-text="giftcardInfo.conditions"></p>
+              </div>
+
+              <template x-if="giftcardInfo.dedicatoria">
+                <div class="rounded-xl border-l-4 border-terracota bg-[#faf6ee] px-3.5 py-2.5 text-xs italic text-charcoal/90">
+                  “<span x-text="giftcardInfo.dedicatoria"></span>”
+                </div>
+              </template>
+
+              <div class="flex items-center justify-between border-t border-olive/10 pt-3">
+                <div>
+                  <p class="text-[11px] uppercase tracking-wider text-charcoal/60">Total a pagar</p>
+                  <p class="font-serif text-2xl font-bold text-emerald-700">$0</p>
+                </div>
+                <button type="submit"
+                        class="rounded-full bg-olive px-6 py-3 text-xs font-extrabold uppercase tracking-wider text-ivory shadow-md transition hover:brightness-110">
+                  🎁 Pagar $0 y activar Giftcard →
+                </button>
+              </div>
+            </form>
+          </template>
+        </div>
+      </div>
+
+      <div class="mt-5 space-y-3" x-show="!tieneGiftcard">
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-xs font-medium uppercase tracking-luxe text-olive-gold mr-1">Cambiar plan:</span>
           {% for plan in plans %}

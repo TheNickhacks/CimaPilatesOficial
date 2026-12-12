@@ -565,6 +565,7 @@ class SystemSetting(models.Model):
 class BenefitCouponType(models.TextChoices):
 	FREE_TRIAL = "primera_clase_gratis", "Primera Clase Gratis"
 	DISCOUNT_10 = "descuento_10_plan", "10% de Descuento en Plan"
+	GIFTCARD = "giftcard", "Giftcard Digital"
 
 
 class BenefitCoupon(models.Model):
@@ -688,6 +689,179 @@ class StudentPartnerCoupon(models.Model):
 
 	def __str__(self) -> str:
 		return f"{self.code} - {self.email} ({'Activo' if self.is_active else 'Usado'})"
+
+
+class GiftcardOrderStatus(models.TextChoices):
+	PENDING = "pendiente", "Pendiente"
+	APPROVED = "aprobada", "Aprobada (por enviar)"
+	SENT = "enviada", "Enviada"
+	REDEEMED = "canjeada", "Canjeada"
+	REJECTED = "rechazada", "Rechazada"
+
+
+class GiftcardOrder(models.Model):
+	id = models.BigAutoField(primary_key=True)
+	coupon = models.OneToOneField(
+		BenefitCoupon,
+		on_delete=models.SET_NULL,
+		db_column="coupon_id",
+		related_name="giftcard_order",
+		null=True,
+		blank=True,
+	)
+	plan = models.ForeignKey(
+		PlanCatalog,
+		on_delete=models.PROTECT,
+		db_column="plan_id",
+		related_name="giftcard_orders",
+	)
+	bonus_classes = models.PositiveIntegerField(default=1)
+	precio_total = models.PositiveIntegerField(default=0)
+	design_key = models.CharField(max_length=30, default="design_1")
+	dedicatoria = models.TextField(null=True, blank=True)
+	buyer_name = models.CharField(max_length=150)
+	buyer_rut = models.CharField(max_length=15)
+	buyer_email = models.EmailField(max_length=100)
+	recipient_name = models.CharField(max_length=150)
+	recipient_rut = models.CharField(max_length=15)
+	recipient_email = models.EmailField(max_length=100)
+	send_immediately = models.BooleanField(default=False)
+	scheduled_send_at = models.DateTimeField(null=True, blank=True)
+	metodo_pago = models.CharField(max_length=20, choices=PaymentMethod.choices, default=PaymentMethod.TRANSFER)
+	comprobante_path = models.CharField(max_length=255, null=True, blank=True)
+	estado = models.CharField(max_length=20, choices=GiftcardOrderStatus.choices, default=GiftcardOrderStatus.PENDING)
+	approved_by = models.ForeignKey(
+		"accounts.User",
+		on_delete=models.SET_NULL,
+		db_column="approved_by_id",
+		related_name="approved_giftcards",
+		null=True,
+		blank=True,
+	)
+	approved_at = models.DateTimeField(null=True, blank=True)
+	sent_at = models.DateTimeField(null=True, blank=True)
+	expires_at = models.DateTimeField(null=True, blank=True)
+	redeemed_by = models.ForeignKey(
+		"accounts.User",
+		on_delete=models.SET_NULL,
+		db_column="redeemed_by_id",
+		related_name="redeemed_giftcards",
+		null=True,
+		blank=True,
+	)
+	redeemed_plan_request = models.ForeignKey(
+		PlanRequest,
+		on_delete=models.SET_NULL,
+		db_column="redeemed_plan_request_id",
+		related_name="giftcard_orders",
+		null=True,
+		blank=True,
+	)
+	redeemed_at = models.DateTimeField(null=True, blank=True)
+	submission_token = models.CharField(max_length=64, unique=True, null=True, blank=True)
+	created_at = models.DateTimeField(auto_now_add=True)
+	updated_at = models.DateTimeField(auto_now=True)
+
+	class Meta:
+		managed = False
+		db_table = "giftcards"
+		ordering = ("-created_at",)
+
+	@property
+	def total_classes(self) -> int:
+		return int(self.plan.clases_por_mes or 0) + int(self.bonus_classes or 0)
+
+	@property
+	def precio_formateado(self) -> str:
+		return f"{int(self.precio_total or 0):,}".replace(",", ".")
+
+	@property
+	def design_image_static_path(self) -> str:
+		mapping = {
+			"design_1": "img/giftcards/giftcard-1.png",
+			"design_2": "img/giftcards/giftcard-2.png",
+			"design_3": "img/giftcards/giftcard-3.png",
+			"design_4": "img/giftcards/giftcard-4.png",
+		}
+		return mapping.get(self.design_key, "img/giftcards/giftcard-1.png")
+
+	@property
+	def comprobante_url(self) -> str | None:
+		if not self.comprobante_path:
+			return None
+		path = str(self.comprobante_path).strip()
+		if not path:
+			return None
+		if path.startswith("http://") or path.startswith("https://") or path.startswith("/media/") or path.startswith("/"):
+			return path
+		if path.startswith("media/"):
+			return f"/{path}"
+		from django.conf import settings
+		media_url = settings.MEDIA_URL.rstrip("/")
+		return f"{media_url}/{path}"
+
+	def __str__(self) -> str:
+		code = self.coupon.code if self.coupon_id else "SIN-CODIGO"
+		return f"Giftcard #{self.id} ({code}) · {self.plan.nombre} +{self.bonus_classes} → {self.recipient_email}"
+
+
+class EmailDailyCounter(models.Model):
+	id = models.BigAutoField(primary_key=True)
+	account_email = models.CharField(max_length=120)
+	date_cl = models.DateField()
+	sent_count = models.PositiveIntegerField(default=0)
+	updated_at = models.DateTimeField(auto_now=True)
+
+	class Meta:
+		managed = False
+		db_table = "email_daily_counters"
+		unique_together = (("account_email", "date_cl"),)
+
+	def __str__(self) -> str:
+		return f"{self.account_email} ({self.date_cl}): {self.sent_count}/99"
+
+
+class EmailQueueStatus(models.TextChoices):
+	PENDING = "pending", "Pendiente"
+	PROCESSING = "processing", "Procesando"
+	SENT = "sent", "Enviado"
+	FAILED = "failed", "Fallido"
+
+
+class EmailDeliveryQueue(models.Model):
+	id = models.BigAutoField(primary_key=True)
+	idempotency_key = models.CharField(max_length=120, unique=True)
+	category = models.CharField(max_length=40, default="general")
+	preferred_account = models.CharField(max_length=120)
+	sent_from_account = models.CharField(max_length=120, null=True, blank=True)
+	to_email = models.EmailField(max_length=150)
+	bcc_emails = models.TextField(null=True, blank=True)
+	subject = models.CharField(max_length=255)
+	text_body = models.TextField()
+	html_body = models.TextField()
+	scheduled_for = models.DateTimeField()
+	status = models.CharField(max_length=20, choices=EmailQueueStatus.choices, default=EmailQueueStatus.PENDING)
+	attempts = models.PositiveIntegerField(default=0)
+	max_attempts = models.PositiveIntegerField(default=5)
+	last_error = models.TextField(null=True, blank=True)
+	giftcard = models.ForeignKey(
+		GiftcardOrder,
+		on_delete=models.SET_NULL,
+		db_column="giftcard_id",
+		related_name="queued_emails",
+		null=True,
+		blank=True,
+	)
+	created_at = models.DateTimeField(auto_now_add=True)
+	sent_at = models.DateTimeField(null=True, blank=True)
+
+	class Meta:
+		managed = False
+		db_table = "email_delivery_queue"
+		ordering = ("scheduled_for", "id")
+
+	def __str__(self) -> str:
+		return f"[{self.status}] {self.category} -> {self.to_email} ({self.scheduled_for})"
 
 
 

@@ -18,7 +18,19 @@ from accounts.models import User, UserRole
 from accounts.permissions import admin_required, student_required, teacher_required, reception_required, beneficiary_required
 from . import holidays_cl
 from .emails import (
+	GIFTCARD_BONUS_BY_CLASSES,
+	GIFTCARD_DESIGNS,
+	build_giftcard_email_context,
+	get_chile_now,
+	get_daily_email_quota_snapshot,
+	get_giftcard_design,
+	process_pending_email_queue,
+	queue_or_send_giftcard_recipient_email,
 	send_benefit_coupon_email,
+	send_giftcard_buyer_approved_email,
+	send_giftcard_buyer_received_email,
+	send_giftcard_last_class_email,
+	send_giftcard_redeemed_email,
 	send_plan_request_received_email,
 	send_single_class_confirmed_email,
 	send_single_class_request_received_email,
@@ -27,10 +39,12 @@ from .emails import (
 from .forms import (
 	COUPON_POOL_SIZE,
 	ClassReservationForm,
+	GiftcardPurchaseForm,
 	LandingLeadForm,
 	PlanRequestForm,
 	SingleClassPublicBookingForm,
 	consume_coupon_and_replenish,
+	create_giftcard_coupon,
 	ensure_coupon_pool,
 	generate_unique_student_styleplus_code,
 	has_redeemed_trial_class,
@@ -44,6 +58,10 @@ from .models import (
 	ClassAttendance,
 	ClassReservation,
 	ClassSession,
+	EmailDeliveryQueue,
+	EmailQueueStatus,
+	GiftcardOrder,
+	GiftcardOrderStatus,
 	AdminActionLog,
 	AdminActionType,
 	PaymentMethod,
@@ -2000,6 +2018,41 @@ def home(request):
 	if single_class_plan and not getattr(single_class_plan, 'descripcion', None):
 		single_class_plan.descripcion = "Perfecta para conocer el estudio o asistir de manera flexible cuando lo necesites."
 	context["single_class_plan"] = single_class_plan
+
+	# Datos para sección y wizard de Giftcard Digital
+	now_cl = get_chile_now()
+	giftcard_plans_qs = (
+		PlanCatalog.objects.filter(
+			activo=True,
+			es_clase_suelta=False,
+			clases_por_mes__in=list(GIFTCARD_BONUS_BY_CLASSES.keys()),
+		)
+		.exclude(slug="plan-am")
+		.order_by("clases_por_mes", "orden", "id")
+	)
+	giftcard_plans = []
+	for p in giftcard_plans_qs:
+		bonus = GIFTCARD_BONUS_BY_CLASSES.get(p.clases_por_mes, 1)
+		giftcard_plans.append(
+			{
+				"slug": p.slug,
+				"nombre": p.nombre,
+				"clases_base": p.clases_por_mes,
+				"bonus": bonus,
+				"total_clases": p.clases_por_mes + bonus,
+				"precio": p.precio_mensual,
+				"precio_formateado": p.precio_mensual_formateado,
+				"link_pago": p.link_pago_mensual or p.link_pago or "",
+			}
+		)
+	context["giftcard_plans"] = giftcard_plans
+	context["giftcard_plans_json"] = json.dumps(giftcard_plans)
+	context["giftcard_designs"] = GIFTCARD_DESIGNS
+	context["giftcard_designs_json"] = json.dumps(GIFTCARD_DESIGNS)
+	context["giftcard_year"] = now_cl.year
+	context["giftcard_min_schedule"] = f"{now_cl.year}-12-01T00:00"
+	context["giftcard_max_schedule"] = f"{now_cl.year}-12-25T00:00"
+	context.update(_get_active_transfer_context())
 	return render(request, "core/home.html", context)
 
 
@@ -2044,6 +2097,105 @@ def student_dashboard(request):
 			selected_plan = subscription_plans[0]
 
 	if request.method == "POST":
+		if request.POST.get("action") == "redeem_giftcard":
+			raw_code = (request.POST.get("codigo_giftcard") or "").strip().upper()
+			if not raw_code:
+				messages.error(request, "Ingresa el código de tu Giftcard para canjearla.")
+				return redirect(f"{reverse('core:student_dashboard')}?open_plan=1&giftcard=1#solicitud-plan")
+			try:
+				with transaction.atomic():
+					coupon = (
+						BenefitCoupon.objects.select_for_update()
+						.filter(code__iexact=raw_code, coupon_type=BenefitCouponType.GIFTCARD)
+						.first()
+					)
+					if coupon is None:
+						messages.error(request, "El código ingresado no corresponde a una Giftcard válida.")
+						return redirect(f"{reverse('core:student_dashboard')}?open_plan=1&giftcard=1#solicitud-plan")
+					if not coupon.is_active:
+						messages.error(request, "Esta Giftcard ya fue canjeada anteriormente.")
+						return redirect(f"{reverse('core:student_dashboard')}?open_plan=1&giftcard=1#solicitud-plan")
+
+					order = (
+						GiftcardOrder.objects.select_for_update(of=("self",))
+						.select_related("plan")
+						.filter(coupon=coupon)
+						.first()
+					)
+					if order is None or order.estado not in {GiftcardOrderStatus.APPROVED, GiftcardOrderStatus.SENT}:
+						messages.error(request, "Esta Giftcard aún no está habilitada para canje o ya fue utilizada.")
+						return redirect(f"{reverse('core:student_dashboard')}?open_plan=1&giftcard=1#solicitud-plan")
+
+					now = timezone.now()
+					if order.expires_at and now > order.expires_at:
+						messages.error(request, "El plazo de 3 meses para canjear esta Giftcard ya expiró.")
+						return redirect(f"{reverse('core:student_dashboard')}?open_plan=1&giftcard=1#solicitud-plan")
+
+					plan_request = PlanRequest.objects.create(
+						user=request.user,
+						plan=order.plan,
+						periodo=PlanBillingPeriod.MONTHLY,
+						metodo_pago=PaymentMethod.COUPON,
+						estado=PlanRequestStatus.CONFIRMED,
+						codigo_cupon=coupon.code,
+						descuento_porcentaje=100,
+						notas=(
+							f"[🎁 Giftcard canjeada: {coupon.code} · Regalada por {order.buyer_name} · "
+							f"{order.plan.clases_por_mes} + {order.bonus_classes} clases extra]"
+						),
+					)
+					if order.bonus_classes and order.bonus_classes > 0:
+						ClassCreditAdjustment.objects.create(
+							user=request.user,
+							plan_request=plan_request,
+							cantidad=order.bonus_classes,
+							motivo=f"Clases extra de regalo Giftcard {coupon.code}",
+						)
+
+					coupon.is_active = False
+					coupon.used_at = now
+					coupon.used_by_email = request.user.email
+					coupon.save(update_fields=["is_active", "used_at", "used_by_email"])
+
+					BenefitCouponUsage.objects.create(
+						coupon=coupon,
+						codigo_cupon=coupon.code,
+						tipo_cupon=BenefitCouponType.GIFTCARD,
+						email=request.user.email,
+						rut=getattr(request.user, "rut", None),
+						nombre=request.user.get_full_name() or request.user.email,
+						user=request.user,
+						plan_request=plan_request,
+					)
+
+					order.estado = GiftcardOrderStatus.REDEEMED
+					order.redeemed_by = request.user
+					order.redeemed_plan_request = plan_request
+					order.redeemed_at = now
+					order.save(
+						update_fields=[
+							"estado",
+							"redeemed_by",
+							"redeemed_plan_request",
+							"redeemed_at",
+							"updated_at",
+						]
+					)
+
+				send_giftcard_redeemed_email(
+					email=request.user.email,
+					full_name=request.user.get_full_name() or request.user.email,
+					order=order,
+				)
+				messages.success(
+					request,
+					f"¡Giftcard canjeada con éxito ($0)! Ya tienes activo tu {order.plan.nombre} con {order.total_classes} clases totales para Puente Alto y San Miguel.",
+				)
+				return redirect("core:student_dashboard")
+			except Exception:
+				messages.error(request, "Ocurrió un error al canjear tu Giftcard. Intenta nuevamente.")
+				return redirect(f"{reverse('core:student_dashboard')}?open_plan=1&giftcard=1#solicitud-plan")
+
 		plan_request_form = PlanRequestForm(request.POST, request.FILES, user=request.user)
 		if plan_request_form.is_valid():
 			request_kind = _build_plan_request_kind(request.user, plan_request_form.plan)
@@ -2071,7 +2223,11 @@ def student_dashboard(request):
 		if request.GET.get("cupon"):
 			initial_data["codigo_cupon"] = request.GET.get("cupon").strip().upper()
 		plan_request_form = PlanRequestForm(initial=initial_data, user=request.user)
-		open_plan_modal = request.GET.get("open_plan") == "1" or bool(request.GET.get("cupon"))
+		open_giftcard_tab = request.GET.get("giftcard") == "1"
+		open_plan_modal = request.GET.get("open_plan") == "1" or bool(request.GET.get("cupon")) or open_giftcard_tab
+
+	if request.method == "POST":
+		open_giftcard_tab = False
 
 	current_plan_valid_until = None
 	current_plan_remaining_label = None
@@ -2091,6 +2247,7 @@ def student_dashboard(request):
 		"selected_plan": selected_plan,
 		"selected_period": selected_period,
 		"open_plan_modal": open_plan_modal,
+		"open_giftcard_tab": open_giftcard_tab,
 		"plan_request_form": plan_request_form,
 		"plan_requests": all_plan_requests,
 		"current_plan_request": current_plan_request,
@@ -2166,20 +2323,27 @@ def student_schedule(request):
 
 						remaining_after = allowed_total - (used_total + 1)
 						if remaining_after == 1 and active_plan_request is not None:
-							from .emails import send_plan_renewal_reminder_email
-							payment_link = (
-								active_plan_request.plan.link_pago_mensual if active_plan_request.periodo == PlanBillingPeriod.MONTHLY else
-								active_plan_request.plan.link_pago_trimestral if active_plan_request.periodo == PlanBillingPeriod.QUARTERLY else
-								active_plan_request.plan.link_pago_semestral if active_plan_request.periodo == PlanBillingPeriod.SEMESTER else
-								active_plan_request.plan.link_pago
-							)
-							send_plan_renewal_reminder_email(
-								email=request.user.email,
-								full_name=request.user.get_full_name() or request.user.email,
-								plan_name=active_plan_request.plan.nombre,
-								period_label=active_plan_request.get_periodo_display(),
-								payment_link=payment_link,
-							)
+							if GiftcardOrder.objects.filter(redeemed_plan_request=active_plan_request).exists():
+								send_giftcard_last_class_email(
+									email=request.user.email,
+									full_name=request.user.get_full_name() or request.user.email,
+									plan_name=active_plan_request.plan.nombre,
+								)
+							else:
+								from .emails import send_plan_renewal_reminder_email
+								payment_link = (
+									active_plan_request.plan.link_pago_mensual if active_plan_request.periodo == PlanBillingPeriod.MONTHLY else
+									active_plan_request.plan.link_pago_trimestral if active_plan_request.periodo == PlanBillingPeriod.QUARTERLY else
+									active_plan_request.plan.link_pago_semestral if active_plan_request.periodo == PlanBillingPeriod.SEMESTER else
+									active_plan_request.plan.link_pago
+								)
+								send_plan_renewal_reminder_email(
+									email=request.user.email,
+									full_name=request.user.get_full_name() or request.user.email,
+									plan_name=active_plan_request.plan.nombre,
+									period_label=active_plan_request.get_periodo_display(),
+									payment_link=payment_link,
+								)
 
 						messages.success(
 							request,
@@ -2691,11 +2855,160 @@ def _build_admin_overview_context(selected_month=None, sede_filter="all"):
 		"dashboard_total_revenue_month_formatted": f"{int(total_revenue_month):,}".replace(",", "."),
 		"weekly_chart_data": weekly_chart_data,
 	}
+
+
+def _maybe_process_email_queue_opportunistically():
+	"""Dispara procesamiento de cola de correos programados máx 1 vez cada 60s."""
+	lock_key = "cima_email_queue_last_run"
+	if cache.add(lock_key, "1", timeout=60):
+		try:
+			return process_pending_email_queue(limit=20)
+		except Exception:
+			return None
+	return None
+
+
+def _handle_giftcard_admin_action(request, action: str, redirect_target: str):
+	if action == "process_email_queue_now":
+		stats = process_pending_email_queue(limit=50)
+		messages.success(
+			request,
+			f"Cola procesada: {stats['sent']} enviado(s), {stats['deferred_quota']} diferido(s) por cuota, {stats['retried']} reintento(s).",
+		)
+		return redirect(redirect_target)
+
+	if action not in {"approve_giftcard", "reject_giftcard"}:
+		return None
+
+	try:
+		giftcard_id = int(request.POST.get("giftcard_id") or "")
+	except (TypeError, ValueError):
+		giftcard_id = None
+	if not giftcard_id:
+		messages.error(request, "No encontramos la solicitud de Giftcard seleccionada.")
+		return redirect(redirect_target)
+
+	try:
+		with transaction.atomic():
+			order = GiftcardOrder.objects.select_for_update(of=("self",)).select_related("plan", "coupon").get(pk=giftcard_id)
+			if action == "approve_giftcard":
+				if order.estado not in {GiftcardOrderStatus.PENDING, GiftcardOrderStatus.REJECTED}:
+					messages.info(request, f"La Giftcard #{order.id} ya se encuentra en estado {order.get_estado_display()}.")
+					return redirect(redirect_target)
+				coupon = create_giftcard_coupon(order)
+				now = timezone.now()
+				order.coupon = coupon
+				order.estado = GiftcardOrderStatus.APPROVED
+				order.approved_by = request.user
+				order.approved_at = now
+				order.save(update_fields=["coupon", "estado", "approved_by", "approved_at", "updated_at"])
+			else:
+				# Rechazo silencioso: NO se envía correo al comprador (se contacta por interno)
+				order.estado = GiftcardOrderStatus.REJECTED
+				order.save(update_fields=["estado", "updated_at"])
+				messages.success(
+					request,
+					f"Solicitud de Giftcard #{order.id} marcada como rechazada (sin envío de correo; recuerda contactar internamente).",
+				)
+				return redirect(redirect_target)
+	except GiftcardOrder.DoesNotExist:
+		messages.error(request, "No encontramos la solicitud de Giftcard seleccionada.")
+		return redirect(redirect_target)
+
+	# Fuera del lock: enviar confirmación al comprador y encolar/enviar a la beneficiaria
+	send_giftcard_buyer_approved_email(order)
+	delivery_status = queue_or_send_giftcard_recipient_email(order)
+	if delivery_status == "sent":
+		messages.success(
+			request,
+			f"Giftcard #{order.id} aprobada (código {order.coupon.code}). Confirmación enviada al comprador y Giftcard enviada de inmediato a {order.recipient_email}.",
+		)
+	else:
+		messages.success(
+			request,
+			f"Giftcard #{order.id} aprobada (código {order.coupon.code}). Confirmación enviada al comprador y envío a {order.recipient_email} programado correctamente.",
+		)
+	return redirect(redirect_target)
+
+
+def _handle_single_class_admin_action(request, action: str, redirect_target: str):
+	if action not in {"confirm_single_class", "reject_single_class"}:
+		return None
+
+	try:
+		booking_id = int(request.POST.get("booking_id") or "")
+	except (TypeError, ValueError):
+		booking_id = None
+	if not booking_id:
+		messages.error(request, "No encontramos la solicitud de clase seleccionada.")
+		return redirect(redirect_target)
+
+	try:
+		with transaction.atomic():
+			booking = (
+				SingleClassBooking.objects.select_for_update(of=("self",))
+				.select_related("class_session")
+				.get(pk=booking_id)
+			)
+			full_name = f"{booking.nombre} {booking.apellido or ''}".strip() or booking.email
+			if action == "confirm_single_class":
+				booking.estado = SingleClassBookingStatus.CONFIRMED
+				booking.save(update_fields=["estado", "updated_at"])
+				_log_admin_action(
+					request.user,
+					AdminActionType.CLASS_BOOKED,
+					class_session=booking.class_session,
+					details=f"Confirmada clase {booking.tipo_clase} de {full_name} ({booking.class_session.sede_label}).",
+				)
+			else:
+				booking.estado = SingleClassBookingStatus.CANCELLED
+				booking.save(update_fields=["estado", "updated_at"])
+				_log_admin_action(
+					request.user,
+					AdminActionType.CLASS_REMOVED,
+					class_session=booking.class_session,
+					details=f"Rechazada/cancelada clase {booking.tipo_clase} de {full_name} ({booking.class_session.sede_label}).",
+				)
+				messages.success(request, f"La solicitud de clase de {full_name} fue rechazada y el cupo quedó liberado.")
+				return redirect(redirect_target)
+	except SingleClassBooking.DoesNotExist:
+		messages.error(request, "No encontramos la solicitud de clase seleccionada.")
+		return redirect(redirect_target)
+
+	# Fuera de la transacción: enviar correo de confirmación con dirección de la sede
+	tipo = getattr(booking, "tipo_clase", "prueba")
+	class_type_name = (
+		"Clase de Prueba ($5.000)" if tipo == "prueba"
+		else "Clase Gratis ($0)" if tipo == "gratis"
+		else "Clase Suelta ($9.990)"
+	)
+	sede_meta = STUDIO_SEDES_META.get(booking.class_session.sede, STUDIO_SEDES_META["puente_alto"])
+	send_single_class_confirmed_email(
+		booking.email,
+		full_name,
+		_format_session_label(booking.class_session),
+		class_type_name=class_type_name,
+		sede_address=sede_meta.get("address", ""),
+		is_free_class=(tipo == "gratis"),
+	)
+	messages.success(
+		request,
+		f"Pago confirmado para {full_name} ({class_type_name} · Sede {booking.class_session.sede_label}) y correo de confirmación enviado.",
+	)
+	return redirect(redirect_target)
+
+
 @login_required
 @admin_required
 def admin_dashboard(request):
 	if request.method == "POST":
 		action = request.POST.get("action")
+		gc_response = _handle_giftcard_admin_action(request, action, "core:admin_dashboard")
+		if gc_response is not None:
+			return gc_response
+		sc_response = _handle_single_class_admin_action(request, action, "core:admin_dashboard")
+		if sc_response is not None:
+			return sc_response
 		if action == "create_teacher":
 			nombre = (request.POST.get("teacher_nombre") or "").strip()
 			apellido = (request.POST.get("teacher_apellido") or "").strip()
@@ -3125,12 +3438,40 @@ def admin_dashboard(request):
 	all_teachers_puente_alto = [t for t in all_teachers_qs if _normalize_sede(getattr(t, "sede_preferencia", "puente_alto")) == "puente_alto"]
 	all_teachers_san_miguel = [t for t in all_teachers_qs if _normalize_sede(getattr(t, "sede_preferencia", "puente_alto")) == "san_miguel"]
 
+	_maybe_process_email_queue_opportunistically()
+	pending_giftcards = list(
+		GiftcardOrder.objects.select_related("plan", "coupon")
+		.filter(estado=GiftcardOrderStatus.PENDING)
+		.order_by("-created_at")
+	)
+	recent_giftcards = list(
+		GiftcardOrder.objects.select_related("plan", "coupon", "approved_by", "redeemed_by")
+		.exclude(estado=GiftcardOrderStatus.PENDING)
+		.order_by("-updated_at")[:25]
+	)
+	email_quota_snapshot = get_daily_email_quota_snapshot()
+	pending_single_class_bookings = list(
+		SingleClassBooking.objects.select_related("class_session")
+		.filter(estado=SingleClassBookingStatus.PENDING)
+		.order_by("class_session__starts_at", "-created_at")
+	)
+	recent_confirmed_single_classes = list(
+		SingleClassBooking.objects.select_related("class_session")
+		.filter(estado=SingleClassBookingStatus.CONFIRMED)
+		.order_by("-updated_at")[:12]
+	)
+
 	context = {
 		"selected_month": selected_month,
 		"sede_filter": sede_filter,
 		"all_teachers_puente_alto": all_teachers_puente_alto,
 		"all_teachers_san_miguel": all_teachers_san_miguel,
 		"pending_plan_requests": pending_plan_requests,
+		"pending_single_class_bookings": pending_single_class_bookings,
+		"recent_confirmed_single_classes": recent_confirmed_single_classes,
+		"pending_giftcards": pending_giftcards,
+		"recent_giftcards": recent_giftcards,
+		"email_quota_snapshot": email_quota_snapshot,
 		"recent_confirmed_plans": recent_confirmed_plans,
 		"recent_adjustments": recent_adjustments,
 		"recent_teacher_notes": recent_teacher_notes,
@@ -3153,6 +3494,12 @@ def reception_dashboard(request):
 	redirect_target = "core:reception_dashboard" if request.user.role == UserRole.RECEPTION else "core:admin_dashboard"
 	if request.method == "POST":
 		action = request.POST.get("action")
+		gc_response = _handle_giftcard_admin_action(request, action, redirect_target)
+		if gc_response is not None:
+			return gc_response
+		sc_response = _handle_single_class_admin_action(request, action, redirect_target)
+		if sc_response is not None:
+			return sc_response
 		if action == "toggle_pm_trials":
 			if request.user.role == UserRole.RECEPTION:
 				messages.error(request, "Sólo los administradores pueden cambiar la configuración de clases de prueba PM.")
@@ -3343,9 +3690,37 @@ def reception_dashboard(request):
 		.order_by("-created_at")[:20]
 	)
 
+	_maybe_process_email_queue_opportunistically()
+	pending_giftcards = list(
+		GiftcardOrder.objects.select_related("plan", "coupon")
+		.filter(estado=GiftcardOrderStatus.PENDING)
+		.order_by("-created_at")
+	)
+	recent_giftcards = list(
+		GiftcardOrder.objects.select_related("plan", "coupon", "approved_by", "redeemed_by")
+		.exclude(estado=GiftcardOrderStatus.PENDING)
+		.order_by("-updated_at")[:20]
+	)
+	email_quota_snapshot = get_daily_email_quota_snapshot()
+	pending_single_class_bookings = list(
+		SingleClassBooking.objects.select_related("class_session")
+		.filter(estado=SingleClassBookingStatus.PENDING)
+		.order_by("class_session__starts_at", "-created_at")
+	)
+	recent_confirmed_single_classes = list(
+		SingleClassBooking.objects.select_related("class_session")
+		.filter(estado=SingleClassBookingStatus.CONFIRMED)
+		.order_by("-updated_at")[:12]
+	)
+
 	context = {
 		"selected_month": selected_month,
 		"pending_plan_requests": pending_plan_requests,
+		"pending_single_class_bookings": pending_single_class_bookings,
+		"recent_confirmed_single_classes": recent_confirmed_single_classes,
+		"pending_giftcards": pending_giftcards,
+		"recent_giftcards": recent_giftcards,
+		"email_quota_snapshot": email_quota_snapshot,
 		"recent_confirmed_plans": recent_confirmed_plans,
 		"recent_adjustments": recent_adjustments,
 		"student_search_query": student_search_query,
@@ -3420,20 +3795,27 @@ def admin_schedule_view(request):
 								allowed_total = _get_plan_total_class_limit(active_plan_req) + _get_plan_bonus_class_count(student, active_plan_req)
 								used_total = _get_plan_used_class_count(student, active_plan_req)
 								if (allowed_total - used_total) == 1:
-									from .emails import send_plan_renewal_reminder_email
-									payment_link = (
-										active_plan_req.plan.link_pago_mensual if active_plan_req.periodo == PlanBillingPeriod.MONTHLY else
-										active_plan_req.plan.link_pago_trimestral if active_plan_req.periodo == PlanBillingPeriod.QUARTERLY else
-										active_plan_req.plan.link_pago_semestral if active_plan_req.periodo == PlanBillingPeriod.SEMESTER else
-										active_plan_req.plan.link_pago
-									)
-									send_plan_renewal_reminder_email(
-										email=student.email,
-										full_name=student.get_full_name() or student.email,
-										plan_name=active_plan_req.plan.nombre,
-										period_label=active_plan_req.get_periodo_display(),
-										payment_link=payment_link,
-									)
+									if GiftcardOrder.objects.filter(redeemed_plan_request=active_plan_req).exists():
+										send_giftcard_last_class_email(
+											email=student.email,
+											full_name=student.get_full_name() or student.email,
+											plan_name=active_plan_req.plan.nombre,
+										)
+									else:
+										from .emails import send_plan_renewal_reminder_email
+										payment_link = (
+											active_plan_req.plan.link_pago_mensual if active_plan_req.periodo == PlanBillingPeriod.MONTHLY else
+											active_plan_req.plan.link_pago_trimestral if active_plan_req.periodo == PlanBillingPeriod.QUARTERLY else
+											active_plan_req.plan.link_pago_semestral if active_plan_req.periodo == PlanBillingPeriod.SEMESTER else
+											active_plan_req.plan.link_pago
+										)
+										send_plan_renewal_reminder_email(
+											email=student.email,
+											full_name=student.get_full_name() or student.email,
+											plan_name=active_plan_req.plan.nombre,
+											period_label=active_plan_req.get_periodo_display(),
+											payment_link=payment_link,
+										)
 							except Exception:
 								pass
 						messages.success(request, "La usuaria quedó agendada en la clase.")
@@ -4577,7 +4959,9 @@ def dev_switch_user(request):
 	if not settings.DEBUG:
 		raise Http404()
 	from django.contrib.auth import login
-	role = request.GET.get("role", "profesor")
+	role = (request.GET.get("role", "profesor") or "profesor").strip().lower()
+	if role == "recepcion":
+		role = UserRole.RECEPTION
 	user = User.objects.filter(role=role).first()
 	if user:
 		user.backend = "accounts.backends.EmailBackend"
@@ -4908,6 +5292,176 @@ def llms_txt(request):
 - Instagram: https://www.instagram.com/cima.pilates/
 """
 	return HttpResponse(content, content_type="text/plain; charset=utf-8")
+
+
+# ---------------------------------------------------------------------------
+# Vistas Giftcard Digital, API de validación, Cron de cola y Previews de correo
+# ---------------------------------------------------------------------------
+
+def giftcard_purchase_view(request):
+	if request.method != "POST":
+		return JsonResponse({"ok": False, "error": "Método no permitido."}, status=405)
+
+	form = GiftcardPurchaseForm(request.POST, request.FILES)
+	if not form.is_valid():
+		errors_map = {field: [str(err) for err in errs] for field, errs in form.errors.items()}
+		first_error = next((errs[0] for errs in errors_map.values() if errs), "Revisa los datos ingresados.")
+		return JsonResponse({"ok": False, "error": first_error, "errors": errors_map}, status=400)
+
+	order = form.save()
+	send_giftcard_buyer_received_email(order)
+	return JsonResponse(
+		{
+			"ok": True,
+			"order_id": order.id,
+			"message": (
+				f"¡Recibimos tu solicitud de Giftcard #{order.id}! "
+				f"Te enviamos un correo de acuse de recibo a {order.buyer_email} y validaremos tu pago en los próximos minutos."
+			),
+		}
+	)
+
+
+@login_required
+def validate_giftcard_api(request):
+	raw_code = (request.GET.get("codigo") or "").strip().upper()
+	if not raw_code:
+		return JsonResponse({"valid": False, "message": "Ingresa el código de tu Giftcard."})
+
+	coupon = BenefitCoupon.objects.filter(code__iexact=raw_code).first()
+	if coupon is None:
+		return JsonResponse({"valid": False, "message": "El código ingresado no existe. Verifica letras y guiones."})
+
+	if coupon.coupon_type != BenefitCouponType.GIFTCARD:
+		return JsonResponse(
+			{
+				"valid": False,
+				"message": "Este código corresponde a un cupón de beneficio, no a una Giftcard. Usa la casilla 'Tengo un cupón'.",
+			}
+		)
+
+	if not coupon.is_active:
+		return JsonResponse({"valid": False, "message": "Esta Giftcard ya fue canjeada anteriormente."})
+
+	order = GiftcardOrder.objects.select_related("plan").filter(coupon=coupon).first()
+	if order is None or order.estado not in {GiftcardOrderStatus.APPROVED, GiftcardOrderStatus.SENT}:
+		return JsonResponse({"valid": False, "message": "Esta Giftcard aún no está disponible para canje."})
+
+	now = timezone.now()
+	if order.expires_at and now > order.expires_at:
+		return JsonResponse({"valid": False, "message": "El plazo de vigencia de 3 meses de esta Giftcard ha expirado."})
+
+	expires_label = (
+		order.expires_at.astimezone(get_chile_now().tzinfo).strftime("%d/%m/%Y")
+		if order.expires_at
+		else "3 meses desde el envío"
+	)
+	design = get_giftcard_design(order.design_key)
+	return JsonResponse(
+		{
+			"valid": True,
+			"code": coupon.code,
+			"plan_name": order.plan.nombre,
+			"base_classes": order.plan.clases_por_mes,
+			"bonus_classes": order.bonus_classes,
+			"total_classes": order.total_classes,
+			"buyer_name": order.buyer_name,
+			"recipient_name": order.recipient_name,
+			"dedicatoria": order.dedicatoria or "",
+			"design_name": design["name"],
+			"expires_label": expires_label,
+			"conditions": "Válida para agendar en Sede Puente Alto y Sede San Miguel como un plan regular. Total a pagar: $0.",
+		}
+	)
+
+
+def cron_process_email_queue(request):
+	from django.conf import settings as django_settings
+
+	expected = (getattr(django_settings, "CRON_SECRET_TOKEN", "") or "").strip()
+	provided = (request.GET.get("token") or request.headers.get("X-Cron-Token") or "").strip()
+	is_admin = request.user.is_authenticated and getattr(request.user, "role", None) == UserRole.ADMIN
+	if expected:
+		if not (is_admin or (provided and secrets.compare_digest(provided, expected))):
+			return JsonResponse({"ok": False, "error": "No autorizado."}, status=403)
+	elif not is_admin and not django_settings.DEBUG:
+		return JsonResponse({"ok": False, "error": "Configura CRON_SECRET_TOKEN para habilitar este endpoint."}, status=403)
+
+	stats = process_pending_email_queue(limit=50)
+	quota = get_daily_email_quota_snapshot()
+	return JsonResponse(
+		{
+			"ok": True,
+			"stats": stats,
+			"quota": {
+				"date_cl": str(quota["date_cl"]),
+				"limit": quota["limit"],
+				"sac": quota["sac"],
+				"noreply": quota["noreply"],
+				"pending_queue": quota["pending_queue"],
+			},
+		}
+	)
+
+
+def _build_mock_giftcard_preview_context(design_key: str = "design_1") -> dict:
+	from types import SimpleNamespace
+	from django.conf import settings as django_settings
+
+	design = get_giftcard_design(design_key)
+	site_url = django_settings.SITE_URL.rstrip("/")
+	return {
+		"buyer_name": "Camila Rojas",
+		"buyer_email": "camila.rojas@ejemplo.cl",
+		"recipient_name": "Valentina Soto",
+		"recipient_email": "valentina.soto@ejemplo.cl",
+		"full_name": "Valentina Soto",
+		"plan_name": "Plan 8 Clases Mensual",
+		"base_classes": 8,
+		"bonus_classes": 2,
+		"total_classes": 10,
+		"precio_formateado": "59.990",
+		"design_name": design["name"],
+		"design_key": design["key"],
+		"giftcard_image_url": f"{site_url}{django_settings.STATIC_URL}{design['static_path']}",
+		"dedicatoria": "Feliz Navidad Vale ✨ Que este nuevo año esté lleno de salud, pausa y momentos solo para ti. ¡Te quiero mucho!",
+		"coupon_code": "GC-X7K9-M4P2",
+		"delivery_label": "24/12/2026 a las 20:00 hrs (hora Chile)",
+		"redeem_login_url": f"{site_url}/cuentas/ingresar/?next=/dashboard/alumna/%3Fopen_plan%3D1%26giftcard%3D1",
+		"register_url": f"{site_url}/cuentas/registrarse/?next=/dashboard/alumna/%3Fopen_plan%3D1%26giftcard%3D1",
+		"schedule_url": f"{site_url}/dashboard/alumna/#agenda",
+		"plans_url": f"{site_url}/#planes",
+		"student_panel_url": f"{site_url}/dashboard/alumna/?open_plan=1#solicitud-plan",
+		"site_url": site_url,
+		"reply_to_email": django_settings.REPLY_TO_EMAIL,
+		"order": SimpleNamespace(id=101),
+	}
+
+
+def email_preview_giftcard_received(request):
+	ctx = _build_mock_giftcard_preview_context(request.GET.get("design", "design_1"))
+	return render(request, "emails/giftcard_buyer_received.html", ctx)
+
+
+def email_preview_giftcard_approved(request):
+	ctx = _build_mock_giftcard_preview_context(request.GET.get("design", "design_1"))
+	return render(request, "emails/giftcard_buyer_approved.html", ctx)
+
+
+def email_preview_giftcard_recipient(request):
+	ctx = _build_mock_giftcard_preview_context(request.GET.get("design", "design_1"))
+	return render(request, "emails/giftcard_recipient.html", ctx)
+
+
+def email_preview_giftcard_redeemed(request):
+	ctx = _build_mock_giftcard_preview_context(request.GET.get("design", "design_1"))
+	return render(request, "emails/giftcard_redeemed.html", ctx)
+
+
+def email_preview_giftcard_last_class(request):
+	ctx = _build_mock_giftcard_preview_context(request.GET.get("design", "design_1"))
+	return render(request, "emails/giftcard_last_class.html", ctx)
+
 
 
 

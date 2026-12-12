@@ -1,0 +1,127 @@
+<!-- VALIDADOR RÁPIDO DE CLASES DE PRUEBA Y CLASES SUELTAS -->
+<div id="validacion-clases-sueltas" class="rounded-[2rem] border border-olive/12 bg-card p-6 sm:p-8 shadow-sm">
+  <div class="flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <p class="text-xs font-medium uppercase tracking-luxe text-terracota">Clases de Prueba y Sueltas</p>
+      <h2 class="mt-2 font-serif text-3xl font-light text-charcoal">Validación de clases individuales</h2>
+      <p class="mt-2 text-sm text-charcoal/70">Revisa comprobantes, sede y horario para confirmar el pago y enviar el correo de confirmación al instante.</p>
+    </div>
+    <span class="rounded-full bg-terracota/15 px-4 py-1.5 text-xs font-extrabold text-terracota shrink-0">
+      {{ pending_single_class_bookings|length }} pendiente{% if pending_single_class_bookings|length != 1 %}s{% endif %}
+    </span>
+  </div>
+
+  <div class="mt-6 space-y-3">
+    {% if pending_single_class_bookings %}
+      {% for booking in pending_single_class_bookings %}
+        <div class="rounded-[1.5rem] border border-olive/15 bg-ivory/80 p-5 shadow-sm">
+          <div class="flex flex-col gap-4">
+            <!-- Cabecera: Nombre, Tipo de clase y Sede -->
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p class="text-base font-semibold text-charcoal">
+                  {{ booking.nombre }}{% if booking.apellido %} {{ booking.apellido }}{% endif %}
+                </p>
+                <p class="mt-1 text-xs text-charcoal/75">
+                  {{ booking.email }}
+                  {% if booking.telefono %}
+                    · <a href="https://wa.me/{{ booking.telefono|cut:' '|cut:'+'|cut:'-' }}" target="_blank" rel="noopener noreferrer"
+                         class="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:underline">
+                      WhatsApp {{ booking.telefono }}
+                    </a>
+                  {% endif %}
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                {% if booking.tipo_clase == 'prueba' %}
+                  <span class="rounded-full bg-terracota/15 px-3 py-1 text-[11px] font-bold text-terracota">
+                    Clase de Prueba ($5.000)
+                  </span>
+                {% elif booking.tipo_clase == 'gratis' %}
+                  <span class="rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-bold text-emerald-800">
+                    Clase Gratis ($0)
+                  </span>
+                {% else %}
+                  <span class="rounded-full bg-olive/15 px-3 py-1 text-[11px] font-bold text-olive">
+                    Clase Suelta ($9.990)
+                  </span>
+                {% endif %}
+                <span class="rounded-full bg-forest px-3 py-1 text-[11px] font-bold text-crema">
+                  📍 {{ booking.class_session.sede_label }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Día, Hora y Método de Pago -->
+            <div class="grid gap-2 rounded-2xl border border-olive/10 bg-white px-4 py-3 text-xs text-charcoal/85 sm:grid-cols-3">
+              <div>
+                <span class="block text-[10px] font-bold uppercase tracking-wider text-charcoal/50">Día</span>
+                <strong class="text-charcoal">{{ booking.class_session.starts_at|date:"l d/m/Y" }}</strong>
+              </div>
+              <div>
+                <span class="block text-[10px] font-bold uppercase tracking-wider text-charcoal/50">Hora</span>
+                <strong class="text-charcoal">{{ booking.class_session.starts_at|time:"H:i" }} – {{ booking.class_session.ends_at|time:"H:i" }} hrs</strong>
+              </div>
+              <div>
+                <span class="block text-[10px] font-bold uppercase tracking-wider text-charcoal/50">Pago</span>
+                <strong class="text-charcoal">{{ booking.get_metodo_pago_display }}</strong>
+              </div>
+            </div>
+
+            <!-- Notas y Salud (si existen) -->
+            {% if booking.notas or booking.operaciones_lesiones or booking.condiciones_medicas %}
+              <div class="rounded-xl border border-olive/10 bg-white/70 px-3.5 py-2.5 text-xs text-charcoal/80 space-y-1">
+                {% if booking.notas %}
+                  <p><strong class="text-olive">Notas:</strong> {{ booking.notas }}</p>
+                {% endif %}
+                {% if booking.operaciones_lesiones %}
+                  <p><strong class="text-terracota">Lesiones / Cirugías:</strong> {{ booking.operaciones_lesiones }}</p>
+                {% endif %}
+                {% if booking.condiciones_medicas %}
+                  <p><strong class="text-terracota">Condiciones médicas:</strong> {{ booking.condiciones_medicas }}</p>
+                {% endif %}
+              </div>
+            {% endif %}
+
+            <!-- Comprobante + Botones Confirmar / Rechazar -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-olive/10">
+              <div>
+                {% if booking.comprobante_url %}
+                  <a href="{{ booking.comprobante_url }}" target="_blank" rel="noopener noreferrer"
+                     class="inline-flex items-center gap-1.5 rounded-full border border-olive/25 bg-white px-3.5 py-1.5 text-xs font-bold text-olive hover:bg-olive hover:text-ivory transition">
+                    📎 Ver comprobante ↗
+                  </a>
+                {% else %}
+                  <span class="text-xs italic text-charcoal/50">Sin comprobante adjunto</span>
+                {% endif %}
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <form method="post" class="inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="confirm_single_class" />
+                  <input type="hidden" name="booking_id" value="{{ booking.id }}" />
+                  <button type="submit" class="btn-validate-orange px-4 py-2 text-xs">
+                    ✓ Confirmar pago
+                  </button>
+                </form>
+                <form method="post" class="inline" onsubmit="return confirm('¿Rechazar esta solicitud y liberar el cupo de la clase?');">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="reject_single_class" />
+                  <input type="hidden" name="booking_id" value="{{ booking.id }}" />
+                  <button type="submit" class="rounded-full border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 transition">
+                    Rechazar
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <p class="rounded-[1.5rem] border border-dashed border-olive/20 bg-ivory/70 p-5 text-sm text-charcoal/65">
+        No hay solicitudes pendientes de clases de prueba o sueltas por validar.
+      </p>
+    {% endif %}
+  </div>
+</div>

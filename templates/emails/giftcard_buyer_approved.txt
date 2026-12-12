@@ -1,0 +1,14 @@
+Hola {{ buyer_name }},
+
+¡Todo está listo! Tu Giftcard de Cima Pilates para {{ recipient_name }} ha sido aprobada.
+
+DETALLE DE TU GIFTCARD:
+- Plan regalado: {{ plan_name }} ({{ total_classes }} clases totales)
+- Beneficiaria: {{ recipient_name }} ({{ recipient_email }})
+- Envío configurado: {{ delivery_label }}
+- Vigencia: 3 meses desde el envío de la Giftcard
+
+La beneficiaria podrá usar su plan en cualquiera de nuestras dos sedes (Puente Alto y San Miguel).
+¡Gracias por regalar bienestar con Cima Pilates!
+
+Cima Pilates · {{ site_url }}

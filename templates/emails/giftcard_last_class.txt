@@ -1,0 +1,12 @@
+Hola {{ full_name }},
+
+¡Te queda solo 1 clase disponible de tu Giftcard ({{ plan_name }}) en Cima Pilates!
+
+Muchas gracias por ser parte de Cima durante estas sesiones. Nos encantaría que sigas entrenando junto a nuestra comunidad en Puente Alto y San Miguel.
+
+Conoce nuestros planes para continuar tu práctica aquí:
+{{ student_panel_url }}
+(o revisa los planes en {{ plans_url }})
+
+¡Gracias por ser parte de Cima Pilates!
+{{ site_url }}

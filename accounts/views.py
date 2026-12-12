@@ -36,7 +36,7 @@ def _post_auth_redirect(request):
 
 def login_view(request):
 	if request.user.is_authenticated:
-		return redirect("core:dashboard_redirect")
+		return redirect(_post_auth_redirect(request))
 	_store_pending_plan_selection(request)
 
 	if request.method == "POST":

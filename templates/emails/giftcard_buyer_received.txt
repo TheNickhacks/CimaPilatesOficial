@@ -1,0 +1,17 @@
+Hola {{ buyer_name }},
+
+¡Recibimos tu solicitud de Giftcard digital en Cima Pilates!
+Revisaremos tu pago y te confirmaremos en los próximos minutos.
+
+RESUMEN DE TU REGALO:
+- Plan: {{ plan_name }} ({{ base_classes }} clases + {{ bonus_classes }} de regalo = {{ total_classes }} clases)
+- Valor: ${{ precio_formateado }}
+- Diseño: {{ design_name }}
+- Para: {{ recipient_name }} ({{ recipient_email }})
+- Envío programado: {{ delivery_label }}
+
+Apenas aprobemos tu solicitud, te enviaremos un correo de confirmación.
+¡Muchas gracias por regalar bienestar con Cima Pilates!
+
+Cima Pilates · Puente Alto & San Miguel
+{{ site_url }}

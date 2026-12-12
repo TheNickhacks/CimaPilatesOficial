@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>¡Tu Giftcard fue aprobada! — Cima Pilates</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4efe6;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;color:#2f3a25;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f4efe6;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background-color:#ffffff;border-radius:24px;overflow:hidden;border:1px solid #e5dccb;box-shadow:0 12px 32px rgba(47,58,37,0.08);">
+          <!-- Header -->
+          <tr>
+            <td style="background:linear-gradient(135deg,#3e4d2e 0%,#5c6f46 100%);padding:34px 32px;text-align:center;">
+              <p style="margin:0 0 8px 0;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#e6d5b5;font-weight:600;">CIMA PILATES · CONFIRMACIÓN</p>
+              <h1 style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:28px;line-height:1.25;color:#ffffff;font-weight:normal;">¡Todo está listo! ✨🎁</h1>
+              <p style="margin:10px 0 0 0;font-size:14px;color:#edf2e6;">Tu Giftcard ha sido aprobada con éxito</p>
+            </td>
+          </tr>
+
+          <!-- Body -->
+          <tr>
+            <td style="padding:32px;">
+              <p style="margin:0 0 16px 0;font-size:16px;line-height:1.6;color:#2f3a25;">
+                Hola <strong>{{ buyer_name }}</strong>,
+              </p>
+              <p style="margin:0 0 24px 0;font-size:15px;line-height:1.65;color:#4a5340;">
+                Confirmamos que tu pago fue validado y tu Giftcard para <strong>{{ recipient_name }}</strong> quedó aprobada. Será enviada exactamente según lo configurado.
+              </p>
+
+              <!-- Details Card -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f6f9f2;border:1px solid #d5e2c6;border-radius:16px;margin-bottom:24px;">
+                <tr>
+                  <td style="padding:20px 24px;">
+                    <p style="margin:0 0 12px 0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#495637;font-weight:700;">DETALLE DE TU GIFTCARD</p>
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size:14px;color:#2f3a25;">
+                      <tr>
+                        <td style="padding:6px 0;color:#6c7560;">Plan regalado:</td>
+                        <td style="padding:6px 0;text-align:right;font-weight:700;">{{ plan_name }} ({{ total_classes }} clases totales)</td>
+                      </tr>
+                      <tr>
+                        <td style="padding:6px 0;color:#6c7560;">Beneficiaria:</td>
+                        <td style="padding:6px 0;text-align:right;font-weight:700;">{{ recipient_name }} ({{ recipient_email }})</td>
+                      </tr>
+                      <tr>
+                        <td style="padding:6px 0;color:#6c7560;">Envío configurado:</td>
+                        <td style="padding:6px 0;text-align:right;font-weight:700;color:#3e4d2e;">{{ delivery_label }}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding:6px 0;color:#6c7560;">Vigencia del código:</td>
+                        <td style="padding:6px 0;text-align:right;font-weight:600;">3 meses desde su envío</td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:0 0 10px 0;font-size:14px;line-height:1.6;color:#4a5340;">
+                La beneficiaria podrá canjear su Giftcard y agendar sus clases en cualquiera de nuestras dos sedes (Puente Alto y San Miguel).
+              </p>
+              <p style="margin:0;font-size:14px;line-height:1.6;color:#2f3a25;font-weight:600;">
+                Gracias por compartir la experiencia Cima Pilates 💚
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="background-color:#f8f5ef;border-top:1px solid #ebe3d3;padding:20px 32px;text-align:center;">
+              <p style="margin:0 0 6px 0;font-size:12px;color:#6c7560;">Cima Pilates · Sede Puente Alto &amp; Sede San Miguel</p>
+              <p style="margin:0;font-size:11px;color:#8e9683;">{{ reply_to_email }} · <a href="{{ site_url }}" style="color:#495637;text-decoration:underline;">cimapilates.cl</a></p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

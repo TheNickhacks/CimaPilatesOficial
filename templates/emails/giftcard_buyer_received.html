@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Recibimos tu solicitud de Giftcard — Cima Pilates</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4efe6;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;color:#2f3a25;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f4efe6;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background-color:#ffffff;border-radius:24px;overflow:hidden;border:1px solid #e5dccb;box-shadow:0 12px 32px rgba(47,58,37,0.08);">
+          <!-- Header -->
+          <tr>
+            <td style="background:linear-gradient(135deg,#2f3a25 0%,#495637 100%);padding:34px 32px;text-align:center;">
+              <p style="margin:0 0 8px 0;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#d8c39e;font-weight:600;">CIMA PILATES · GIFTCARD DIGITAL</p>
+              <h1 style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:28px;line-height:1.25;color:#ffffff;font-weight:normal;">¡Recibimos tu solicitud! 🎁</h1>
+              <p style="margin:10px 0 0 0;font-size:14px;color:#e7e2d6;">Gracias por elegir regalar bienestar y movimiento consciente</p>
+            </td>
+          </tr>
+
+          <!-- Body -->
+          <tr>
+            <td style="padding:32px;">
+              <p style="margin:0 0 16px 0;font-size:16px;line-height:1.6;color:#2f3a25;">
+                Hola <strong>{{ buyer_name }}</strong>,
+              </p>
+              <p style="margin:0 0 24px 0;font-size:15px;line-height:1.65;color:#4a5340;">
+                Hemos recibido correctamente tu solicitud de Giftcard digital. Nuestro equipo revisará tu pago y te confirmaremos en los próximos minutos para dejar todo listo.
+              </p>
+
+              <!-- Summary Card -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#faf7f1;border:1px solid #e6dcc8;border-radius:16px;margin-bottom:24px;">
+                <tr>
+                  <td style="padding:20px 24px;">
+                    <p style="margin:0 0 12px 0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b9734c;font-weight:700;">RESUMEN DE TU REGALO</p>
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size:14px;color:#2f3a25;">
+                      <tr>
+                        <td style="padding:6px 0;color:#6c7560;">Plan elegido:</td>
+                        <td style="padding:6px 0;text-align:right;font-weight:700;">{{ plan_name }} ({{ base_classes }} + {{ bonus_classes }} de regalo = {{ total_classes }} clases)</td>
+                      </tr>
+                      <tr>
+                        <td style="padding:6px 0;color:#6c7560;">Valor:</td>
+                        <td style="padding:6px 0;text-align:right;font-weight:700;">${{ precio_formateado }}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding:6px 0;color:#6c7560;">Diseño:</td>
+                        <td style="padding:6px 0;text-align:right;font-weight:600;">{{ design_name }}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding:6px 0;color:#6c7560;">Para:</td>
+                        <td style="padding:6px 0;text-align:right;font-weight:700;">{{ recipient_name }} ({{ recipient_email }})</td>
+                      </tr>
+                      <tr>
+                        <td style="padding:6px 0;color:#6c7560;">Envío programado:</td>
+                        <td style="padding:6px 0;text-align:right;font-weight:700;color:#495637;">{{ delivery_label }}</td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:0 0 12px 0;font-size:14px;line-height:1.6;color:#4a5340;">
+                Apenas aprobemos tu solicitud, recibirás un correo de confirmación y la Giftcard quedará programada para enviarse exactamente como la configuraste.
+              </p>
+              <p style="margin:0;font-size:14px;line-height:1.6;color:#2f3a25;font-weight:600;">
+                ¡Muchas gracias por regalar salud con Cima Pilates! 💚
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="background-color:#f8f5ef;border-top:1px solid #ebe3d3;padding:20px 32px;text-align:center;">
+              <p style="margin:0 0 6px 0;font-size:12px;color:#6c7560;">
+                Cima Pilates · Sede Puente Alto &amp; Sede San Miguel
+              </p>
+              <p style="margin:0;font-size:11px;color:#8e9683;">
+                ¿Tienes dudas? Escríbenos a {{ reply_to_email }} · <a href="{{ site_url }}" style="color:#495637;text-decoration:underline;">cimapilates.cl</a>
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

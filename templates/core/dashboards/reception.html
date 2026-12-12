@@ -44,8 +44,12 @@
     </div>
   </div>
 
-  <!-- Solicitudes de Planes por Aprobar -->
-  <div class="mt-8 rounded-[2rem] border border-olive/12 bg-card p-8 shadow-sm">
+  <!-- Solicitudes de Giftcard -->
+  {% include 'core/partials/admin_giftcards_panel.html' %}
+
+  <!-- Solicitudes de Planes + Clases de Prueba/Sueltas por Aprobar (Lado a Lado) -->
+  <div class="mt-8 grid gap-6 xl:grid-cols-2 items-start">
+  <div class="rounded-[2rem] border border-olive/12 bg-card p-6 sm:p-8 shadow-sm">
     <div class="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
       <div>
         <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Revisión de Comprobantes</p>
@@ -133,6 +137,8 @@
         No hay solicitudes de planes pendientes de revisión en este momento.
       </div>
     {% endif %}
+  </div>
+  {% include 'core/partials/admin_single_classes_panel.html' %}
   </div>
 
   <!-- Búsqueda de Alumnas -->

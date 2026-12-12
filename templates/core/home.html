@@ -24,104 +24,99 @@
             <!-- Overlay / Fondo oscurecido con blur -->
             <div class="fixed inset-0 bg-charcoal/70 backdrop-blur-md" @click="openLaunchModal = false"></div>
 
-            <!-- Contenido del Pop-up de Lanzamiento San Miguel (Fondo Verde Cima con Brillitos + Tarjetas Blancas + Terracota + Letras Negras) -->
+            <!-- Contenido del Pop-up Principal Orgánico en DOS MITADES: Giftcard Digital + Sede San Miguel -->
             <div
-              class="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-[2rem] border-2 border-white/80 bg-cima-glitter p-4 shadow-2xl text-black z-10 text-center sm:rounded-[2.5rem] sm:p-6 my-auto">
+              class="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-[2rem] border border-forest/15 bg-[#faf7f1] shadow-2xl text-charcoal z-10 sm:rounded-[2.25rem] my-auto overflow-hidden">
 
               <!-- Botón Cerrar X -->
               <button @click="openLaunchModal = false" type="button" aria-label="Cerrar modal"
-                class="absolute right-3.5 top-3.5 flex h-8 w-8 items-center justify-center rounded-full border border-black/15 bg-white text-black shadow-md transition-colors hover:bg-terracota hover:text-white sm:right-5 sm:top-5 sm:h-9 sm:w-9 z-20">
-                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                class="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-forest/15 bg-white/90 text-forest shadow-sm transition-colors hover:bg-forest hover:text-white z-20">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
 
-              <!-- Tarjeta Principal Blanca sobre el fondo Verde con Brillitos (Máxima legibilidad en letras negras) -->
-              <div class="rounded-[1.6rem] bg-white/95 p-5 shadow-lg sm:rounded-[2rem] sm:p-7">
+              <div class="grid lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-forest/10">
+                <!-- MITAD IZQUIERDA: GIFTCARD DIGITAL -->
+                <div class="flex flex-col justify-between bg-[#faf7f1] p-7 text-left sm:p-9">
+                  <div>
+                    <p class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-terracota">
+                      <span class="h-px w-6 bg-terracota/60"></span> Giftcard Digital
+                    </p>
+                    <h3 class="mt-3 font-serif text-3xl font-light text-forest leading-snug">
+                      Regala pausa, salud y movimiento
+                    </h3>
+                    <p class="mt-2.5 text-sm text-charcoal/75 leading-relaxed">
+                      Elige entre <strong>3 diseños</strong> y planes mensuales con <strong>+1 hasta +4 clases extra de regalo</strong>. Prográmala hasta el 25/12 a las 00:00 hrs o envíala de inmediato.
+                    </p>
 
-                <!-- Insignia Apertura (Terracota + texto blanco o negro alto contraste) -->
-                <div
-                  class="inline-flex items-center gap-2 rounded-full bg-terracota px-4 py-1.5 text-[10px] font-extrabold uppercase tracking-widest text-white shadow-sm sm:px-5 sm:text-xs">
-                  <span>✨</span> GRAN APERTURA · MIÉRCOLES 09 DE DICIEMBRE <span>✨</span>
-                </div>
+                    <div class="mt-5 overflow-hidden rounded-2xl border border-forest/10 bg-white aspect-[16/9] shadow-sm">
+                      <img src="{% static 'img/giftcards/giftcard-1.jpeg' %}" alt="Giftcard Digital Cima Pilates"
+                        class="h-full w-full object-cover" />
+                    </div>
 
-                <!-- Título y bajada en negro -->
-                <h3 class="mt-3 font-serif text-3xl font-semibold text-black sm:mt-4 sm:text-4xl">
-                  ¡Llegamos a San Miguel!
-                </h3>
-                <p class="mt-2.5 text-xs sm:text-sm text-black/80 max-w-xl mx-auto leading-relaxed">
-                  Llevamos el método <strong class="text-black">Cima Pilates Reformer</strong> a un nuevo estudio boutique con atención personalizada y grupos reducidos.
-                </p>
-
-                <!-- Detalles clave de la nueva sede -->
-                <div class="mt-5 grid gap-3 text-left sm:grid-cols-2">
-                  <div class="rounded-2xl border border-black/10 bg-white p-4 shadow-sm">
-                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-terracota">📍 Ubicación y Llegada</p>
-                    <p class="mt-1.5 text-sm font-bold text-black">Fernando Lazcano 1496-A, 2do Piso</p>
-                    <p class="mt-1 text-xs text-black/80">Comuna de San Miguel · A pasos de <strong class="text-black">Metro El Llano</strong> (Línea 2).</p>
+                    <div class="mt-4 flex flex-wrap gap-2 text-xs text-forest">
+                      <span class="rounded-full border border-forest/15 bg-white px-3 py-1">4 clases <strong class="text-terracota">+1</strong></span>
+                      <span class="rounded-full border border-forest/15 bg-white px-3 py-1">8 clases <strong class="text-terracota">+2</strong></span>
+                      <span class="rounded-full border border-forest/15 bg-white px-3 py-1">12 clases <strong class="text-terracota">+3</strong></span>
+                      <span class="rounded-full border border-forest/15 bg-white px-3 py-1">16 clases <strong class="text-terracota">+4</strong></span>
+                    </div>
                   </div>
-                  <div class="rounded-2xl border border-olive/25 bg-cima-glitter-soft p-4 shadow-sm">
-                    <p class="text-[10px] font-extrabold uppercase tracking-wider text-black">✨ Estudio Boutique</p>
-                    <p class="mt-1.5 text-sm font-bold text-black">5 Personas por Clase · 5 Reformers</p>
-                    <p class="mt-1 text-xs text-black/80">Grupos ultra reducidos de solo <strong class="text-black">5 personas por clase</strong> para una guía personalizada.</p>
-                  </div>
-                </div>
 
-                <!-- Puertas Abiertas 09/12 al 12/12 (Clase Gratis por Persona — Naranjo Terracota + Letras Negras) -->
-                <div class="mt-4 rounded-2xl border-2 border-terracota bg-[#fff6f1] px-4 py-4 text-left sm:px-5 shadow-sm">
-                  <p class="text-xs font-extrabold uppercase tracking-wider text-terracota flex items-center gap-2">
-                    <span>🎁</span> PUERTAS ABIERTAS SAN MIGUEL · DEL 09/12 AL 12/12
-                  </p>
-                  <p class="mt-1.5 text-sm font-bold text-black">
-                    ¡Ven a conocer nuestra nueva sede con 1 clase GRATIS por persona!
-                  </p>
-                  <p class="mt-1 text-xs text-black/80 leading-relaxed">
-                    Agenda tu clase gratuita sin costo ($0) durante nuestras jornadas de puertas abiertas del <strong class="text-black">09/12 al 12/12</strong> (grupos reducidos de 5 personas por clase).
-                  </p>
-                  <div class="mt-3.5">
-                    <a href="{% url 'core:public_single_class_booking' %}?tipo=gratis&sede=san_miguel"
-                      class="inline-flex items-center gap-2 rounded-full bg-terracota px-6 py-2.5 text-xs font-black uppercase tracking-wider text-white shadow-md transition-all hover:brightness-110">
-                      🎁 Agendar mi Clase Gratis (09/12–12/12) →
+                  <div class="mt-6 pt-5 border-t border-forest/10 flex flex-col gap-2.5">
+                    <button type="button"
+                      @click="openLaunchModal = false; $dispatch('open-giftcard-wizard', { designKey: 'design_1', planSlug: 'plan-8' })"
+                      class="w-full rounded-full bg-terracota px-6 py-3.5 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition-all hover:brightness-105">
+                      🎁 Regalar una Giftcard →
+                    </button>
+                    <a href="#giftcard" @click="openLaunchModal = false"
+                      class="text-center text-xs font-medium text-forest/80 hover:text-terracota transition">
+                      Explorar los 3 diseños y condiciones ↓
                     </a>
                   </div>
                 </div>
 
-                <!-- Disclaimer Plan Multi-Sede (Fondo blanco con borde verde Cima + letras negras) -->
-                <div class="mt-4 rounded-2xl border-2 border-olive/35 bg-cima-glitter-soft px-4 py-3.5 text-left text-black sm:px-5">
-                  <p class="text-xs font-extrabold uppercase tracking-wider text-black flex items-center gap-2">
-                    <span>✅</span> Beneficio para todas nuestras alumnas
-                  </p>
-                  <p class="mt-1 text-sm font-bold text-black">
-                    Puedes utilizar tu plan vigente en cualquiera de nuestras sucursales.
-                  </p>
-                  <p class="mt-1 text-xs text-black/80 leading-relaxed">
-                    Si entrenas en Puente Alto, podrás ver y reservar en la agenda de San Miguel desde tu panel (y viceversa).
-                  </p>
-                </div>
+                <!-- MITAD DERECHA: NUEVA SEDE SAN MIGUEL -->
+                <div class="flex flex-col justify-between bg-white p-7 text-left sm:p-9">
+                  <div>
+                    <p class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-olive">
+                      <span class="h-px w-6 bg-olive/60"></span> Nueva Sucursal
+                    </p>
+                    <h3 class="mt-3 font-serif text-3xl font-light text-forest leading-snug">
+                      ¡Llegamos a San Miguel!
+                    </h3>
+                    <p class="mt-2.5 text-sm text-charcoal/75 leading-relaxed">
+                      Te esperamos en nuestro nuevo estudio boutique con <strong>5 máquinas Reformer</strong> y atención personalizada en grupos reducidos de <strong>5 personas por clase</strong>.
+                    </p>
 
-                <!-- Botones de Acción -->
-                <div class="mt-5 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
-                  {% if user.is_authenticated %}
-                    <a href="{% url 'core:student_schedule' %}?sede=san_miguel"
-                      class="rounded-full bg-terracota px-6 py-2.5 text-xs font-black uppercase tracking-wider text-white shadow-md transition-all hover:brightness-110">
-                      ✨ Ver Agenda San Miguel
-                    </a>
-                    <a href="{% url 'core:student_schedule' %}?sede=puente_alto"
-                      class="rounded-full border-2 border-black/20 bg-white px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-black transition-all hover:border-terracota hover:text-terracota">
-                      📍 Ver Agenda Puente Alto
-                    </a>
-                  {% else %}
-                    <a href="{% url 'accounts:signup_student' %}?sede=san_miguel"
-                      class="rounded-full border-2 border-black/20 bg-white px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-black transition-all hover:border-terracota hover:text-terracota">
-                      Registrarme (Sede San Miguel)
-                    </a>
-                  {% endif %}
-                </div>
+                    <div class="mt-5 space-y-3 rounded-2xl border border-forest/10 bg-[#faf7f1] p-4 text-xs text-charcoal/85">
+                      <div class="flex items-start gap-2.5">
+                        <span class="text-terracota">📍</span>
+                        <div>
+                          <p class="font-semibold text-forest">Fernando Lazcano 1496-A, 2do Piso</p>
+                          <p class="text-charcoal/70">Comuna de San Miguel · A pasos de Metro El Llano (Línea 2).</p>
+                        </div>
+                      </div>
+                      <div class="flex items-start gap-2.5 border-t border-forest/10 pt-3">
+                        <span class="text-olive">✓</span>
+                        <div>
+                          <p class="font-semibold text-forest">Tu plan funciona en ambas sedes</p>
+                          <p class="text-charcoal/70">Puedes utilizar tu plan vigente tanto en Puente Alto como en San Miguel.</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
 
-                <div class="mt-4 pt-3 border-t border-black/10 text-[11px] text-black/70">
-                  <a href="#estudio-san-miguel" @click="openLaunchModal = false" class="text-terracota underline hover:text-black font-bold">
-                    Conocer ambos estudios y cómo llegar ↓
-                  </a>
+                  <div class="mt-6 pt-5 border-t border-forest/10 flex flex-col gap-2.5">
+                    <a href="{% url 'core:public_single_class_booking' %}?tipo=prueba&sede=san_miguel"
+                      class="w-full rounded-full bg-forest px-6 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-crema shadow-sm transition-all hover:bg-olive">
+                      Agendar Clase de Prueba en San Miguel →
+                    </a>
+                    <a href="#estudio-san-miguel" @click="openLaunchModal = false"
+                      class="text-center text-xs font-medium text-forest/80 hover:text-terracota transition">
+                      Ver horarios y cómo llegar ↓
+                    </a>
+                  </div>
                 </div>
               </div>
             </div>
@@ -421,10 +416,6 @@
               class="inline-flex items-center gap-1 rounded bg-forest/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-forest border border-forest/20 shadow-sm">
               Suelta $9.990 🌿
             </span>
-            <span
-              class="inline-flex items-center gap-1 rounded bg-forest px-3 py-1 text-xs font-bold uppercase tracking-wider text-sand shadow-sm">
-              🎁 Gratis San Miguel (09/12–12/12)
-            </span>
           </div>
 
           <div class="mt-8 flex flex-wrap gap-3">
@@ -435,10 +426,6 @@
             <a href="{% url 'core:public_single_class_booking' %}?tipo=suelta"
               class="inline-flex items-center justify-center rounded-full border border-forest/30 bg-white px-6 py-3 text-sm font-medium text-forest transition-all hover:bg-forest hover:text-white shadow-sm">
               Clase Suelta ($9.990)
-            </a>
-            <a href="{% url 'core:public_single_class_booking' %}?tipo=gratis&sede=san_miguel"
-              class="inline-flex items-center justify-center rounded-full bg-terracota px-6 py-3 text-sm font-bold text-white transition-all hover:brightness-110 shadow-md">
-              🎁 Clase Gratis San Miguel (09/12–12/12)
             </a>
           </div>
         </div>
@@ -501,14 +488,10 @@
               Fernando Lazcano 1496-A, 2do Piso, San Miguel · <strong>5 personas por clase (5 máquinas Reformer)</strong> · A pasos de <strong>Metro El Llano</strong> (Línea 2).
             </p>
             <p class="mt-1 text-xs font-semibold text-olive">
-              🎁 Puertas Abiertas del 09/12 al 12/12 (1 clase gratis por persona) · ✅ Puedes utilizar tu plan vigente en cualquiera de nuestras sucursales.
+              ✅ Puedes utilizar tu plan vigente en cualquiera de nuestras sucursales (Puente Alto y San Miguel).
             </p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <a href="{% url 'core:public_single_class_booking' %}?tipo=gratis&sede=san_miguel"
-              class="rounded-full bg-sand px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-charcoal transition hover:bg-butter shadow-sm">
-              🎁 Clase Gratis (09/12–12/12)
-            </a>
             {% if user.is_authenticated %}
               <a href="{% url 'core:student_schedule' %}?sede=san_miguel"
                 class="rounded-full bg-forest px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-crema transition hover:bg-olive">
@@ -544,6 +527,9 @@
       </div>
     </div>
   </section>
+
+  <!-- 5.5 GIFTCARD DIGITAL -->
+  {% include 'core/partials/giftcard_section.html' %}
 
   <!-- 6. PLANES & PRICING -->
   <section id="planes" class="bg-sage text-charcoal border-t border-forest/5">
@@ -759,4 +745,5 @@
   </section>
 
 </div>
+{% include 'core/partials/giftcard_wizard_modal.html' %}
 {% endblock %}

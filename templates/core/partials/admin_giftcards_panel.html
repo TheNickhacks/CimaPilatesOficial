@@ -1,0 +1,162 @@
+<!-- PANEL DE APROBACIÓN DE GIFTCARDS Y MONITOR DE CUOTA DE CORREOS -->
+<section id="giftcards-admin" class="mt-8 rounded-[2rem] border border-olive/15 bg-card p-6 sm:p-8 shadow-sm">
+  <div class="flex flex-wrap items-start justify-between gap-4 border-b border-olive/10 pb-5">
+    <div>
+      <p class="text-xs font-bold uppercase tracking-luxe text-terracota">🎁 Giftcard Digital &amp; Infraestructura de Correos</p>
+      <h2 class="mt-1 font-serif text-2xl text-charcoal sm:text-3xl">Solicitudes de Giftcard</h2>
+      <p class="mt-1 text-xs text-charcoal/70">
+        Al aprobar una Giftcard se genera el código único en el motor de cupones, se confirma al comprador y se envía o programa automáticamente vía <strong>no-reply@cimapilates.cl</strong>. El rechazo es silencioso (sin correo).
+      </p>
+    </div>
+    <span class="rounded-full bg-terracota/15 px-4 py-1.5 text-xs font-extrabold text-terracota">
+      {{ pending_giftcards|length }} pendiente{% if pending_giftcards|length != 1 %}s{% endif %}
+    </span>
+  </div>
+
+  <!-- Monitor de cuota diaria de correos (99/día por cuenta) -->
+  {% if email_quota_snapshot %}
+  <div class="mt-5 grid gap-3 sm:grid-cols-3">
+    <div class="rounded-2xl border border-olive/15 bg-ivory p-4">
+      <p class="text-[11px] font-bold uppercase tracking-wider text-olive-gold">Cuenta Principal ({{ email_quota_snapshot.sac.account }})</p>
+      <p class="mt-1 font-serif text-2xl text-charcoal">
+        {{ email_quota_snapshot.sac.sent }} <span class="text-sm font-sans text-charcoal/55">/ {{ email_quota_snapshot.limit }} hoy</span>
+      </p>
+      <p class="mt-0.5 text-[11px] text-charcoal/70">Disponibles: {{ email_quota_snapshot.sac.remaining }} (failover automático al llegar a 99)</p>
+    </div>
+    <div class="rounded-2xl border border-olive/15 bg-ivory p-4">
+      <p class="text-[11px] font-bold uppercase tracking-wider text-terracota">Cuenta Giftcard / Failover ({{ email_quota_snapshot.noreply.account }})</p>
+      <p class="mt-1 font-serif text-2xl text-charcoal">
+        {{ email_quota_snapshot.noreply.sent }} <span class="text-sm font-sans text-charcoal/55">/ {{ email_quota_snapshot.limit }} hoy</span>
+      </p>
+      <p class="mt-0.5 text-[11px] text-charcoal/70">Disponibles: {{ email_quota_snapshot.noreply.remaining }} · Reset 00:00 Chile</p>
+    </div>
+    <div class="flex flex-col justify-between rounded-2xl border border-olive/15 bg-ivory p-4">
+      <div>
+        <p class="text-[11px] font-bold uppercase tracking-wider text-olive">Cola Programada / Excedentes</p>
+        <p class="mt-1 font-serif text-2xl text-charcoal">{{ email_quota_snapshot.pending_queue }} <span class="text-sm font-sans text-charcoal/55">en espera</span></p>
+      </div>
+      <form method="post" class="mt-2">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="process_email_queue_now" />
+        <button type="submit" class="rounded-full bg-olive px-3.5 py-1.5 text-[11px] font-bold text-ivory hover:brightness-110 transition">
+          ▶ Procesar cola ahora
+        </button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Listado de Giftcards Pendientes -->
+  <div class="mt-6">
+    <h3 class="text-xs font-bold uppercase tracking-wider text-olive">Pendientes de aprobación ({{ pending_giftcards|length }})</h3>
+    {% if pending_giftcards %}
+    <div class="mt-3 space-y-3">
+      {% for gc in pending_giftcards %}
+      <div class="rounded-2xl border border-terracota/25 bg-white p-5 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="space-y-1 text-xs text-charcoal/85">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">Giftcard #{{ gc.id }}</span>
+              <span class="font-serif text-lg font-semibold text-charcoal">{{ gc.plan.nombre }} (+{{ gc.bonus_classes }} regalo = {{ gc.total_classes }} clases)</span>
+              <span class="font-bold text-terracota">${{ gc.precio_formateado }}</span>
+            </div>
+            <p><strong>Comprador:</strong> {{ gc.buyer_name }} · RUT {{ gc.buyer_rut }} · {{ gc.buyer_email }}</p>
+            <p><strong>Beneficiaria:</strong> {{ gc.recipient_name }} · RUT {{ gc.recipient_rut }} · {{ gc.recipient_email }}</p>
+            <p>
+              <strong>Envío:</strong>
+              {% if gc.send_immediately %}
+                <span class="font-bold text-emerald-700">Inmediato al aprobar</span>
+              {% else %}
+                <span class="font-bold text-olive">Programado: {{ gc.scheduled_send_at|date:"d/m/Y H:i" }} hrs</span>
+              {% endif %}
+              · <strong>Pago:</strong> {{ gc.get_metodo_pago_display }}
+              {% if gc.comprobante_path %}
+                · <a href="/media/{{ gc.comprobante_path }}" target="_blank" rel="noopener noreferrer" class="font-bold text-terracota underline">Ver comprobante ↗</a>
+              {% endif %}
+            </p>
+            {% if gc.dedicatoria %}
+            <p class="italic text-charcoal/70">“{{ gc.dedicatoria }}”</p>
+            {% endif %}
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <form method="post">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="approve_giftcard" />
+              <input type="hidden" name="giftcard_id" value="{{ gc.id }}" />
+              <button type="submit"
+                class="rounded-full bg-olive px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-ivory shadow hover:brightness-110">
+                ✓ Aprobar Giftcard
+              </button>
+            </form>
+            <form method="post" onsubmit="return confirm('¿Marcar esta Giftcard como rechazada? No se enviará correo al comprador (recuerda contactarlo internamente).');">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="reject_giftcard" />
+              <input type="hidden" name="giftcard_id" value="{{ gc.id }}" />
+              <button type="submit"
+                class="rounded-full border border-red-300 bg-red-50 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-red-700 hover:bg-red-100">
+                Rechazar (silencioso)
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="mt-2 rounded-2xl border border-olive/10 bg-ivory px-4 py-4 text-xs text-charcoal/65">
+      No hay solicitudes de Giftcard pendientes por aprobar en este momento.
+    </p>
+    {% endif %}
+  </div>
+
+  <!-- Historial reciente -->
+  {% if recent_giftcards %}
+  <div class="mt-6 border-t border-olive/10 pt-5">
+    <h3 class="text-xs font-bold uppercase tracking-wider text-olive">Historial reciente de Giftcards</h3>
+    <div class="mt-3 overflow-x-auto">
+      <table class="min-w-full text-left text-xs">
+        <thead class="border-b border-olive/15 text-[11px] uppercase text-charcoal/60">
+          <tr>
+            <th class="py-2 pr-4">#</th>
+            <th class="py-2 pr-4">Código</th>
+            <th class="py-2 pr-4">Plan</th>
+            <th class="py-2 pr-4">Comprador → Beneficiaria</th>
+            <th class="py-2 pr-4">Estado</th>
+            <th class="py-2">Envío / Vigencia</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-olive/10">
+          {% for gc in recent_giftcards %}
+          <tr>
+            <td class="py-2.5 pr-4 font-bold">#{{ gc.id }}</td>
+            <td class="py-2.5 pr-4 font-mono font-bold text-olive">{{ gc.coupon.code|default:"—" }}</td>
+            <td class="py-2.5 pr-4">{{ gc.plan.nombre }} (+{{ gc.bonus_classes }})</td>
+            <td class="py-2.5 pr-4">{{ gc.buyer_name }} → <strong>{{ gc.recipient_name }}</strong></td>
+            <td class="py-2.5 pr-4">
+              <span class="rounded-full px-2.5 py-0.5 text-[10px] font-bold
+                {% if gc.estado == 'canjeada' %}bg-emerald-100 text-emerald-800
+                {% elif gc.estado == 'enviada' %}bg-sky-100 text-sky-800
+                {% elif gc.estado == 'aprobada' %}bg-amber-100 text-amber-800
+                {% else %}bg-red-100 text-red-700{% endif %}">
+                {{ gc.get_estado_display }}
+              </span>
+            </td>
+            <td class="py-2.5 text-charcoal/70">
+              {% if gc.sent_at %}
+                Enviada {{ gc.sent_at|date:"d/m/Y H:i" }}
+                {% if gc.expires_at %} · Vence {{ gc.expires_at|date:"d/m/Y" }}{% endif %}
+              {% elif gc.scheduled_send_at %}
+                Prog. {{ gc.scheduled_send_at|date:"d/m/Y H:i" }}
+              {% else %}
+                —
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+</section>

@@ -260,8 +260,12 @@
     {% endif %}
   </div>
 
-  <!-- 2. Solicitudes de Planes: Validación y Activación -->
-  <div class="mt-8 rounded-[2rem] border border-olive/12 bg-card p-8">
+  <!-- 1.5 Solicitudes de Giftcard y Monitor de Cuota de Correos -->
+  {% include 'core/partials/admin_giftcards_panel.html' %}
+
+  <!-- 2. Validación de Planes + Validación de Clases de Prueba/Sueltas (Lado a Lado) -->
+  <div class="mt-8 grid gap-6 xl:grid-cols-2 items-start">
+  <div class="rounded-[2rem] border border-olive/12 bg-card p-6 sm:p-8 shadow-sm">
     <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Solicitudes de planes</p>
     <h2 class="mt-3 font-serif text-3xl font-light text-charcoal">Validación y activación de planes</h2>
     <p class="mt-3 text-sm text-charcoal/70">Al confirmar una solicitud, el plan queda vigente y la alumna podrá reservar clases.</p>
@@ -326,6 +330,8 @@
         <p class="rounded-[1.5rem] border border-olive/12 bg-ivory/70 p-5 text-sm text-charcoal/70">No hay solicitudes pendientes por validar.</p>
       {% endif %}
     </div>
+  </div>
+  {% include 'core/partials/admin_single_classes_panel.html' %}
   </div>
 
   <!-- 3. Accesos Rápidos y Configuración Operativa -->

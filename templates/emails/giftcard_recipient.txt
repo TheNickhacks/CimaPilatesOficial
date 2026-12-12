@@ -1,0 +1,25 @@
+TENEMOS UN REGALO PARA TI — CIMA PILATES
+
+Hola {{ recipient_name }},
+
+{{ buyer_name }} quiso hacerte este hermoso presente para que te dediques un tiempo, cuides tu salud y disfrutes del Pilates Reformer en Cima Pilates.
+
+TU REGALO:
+- {{ plan_name }} ({{ base_classes }} clases + {{ bonus_classes }} de regalo = {{ total_classes }} clases totales)
+- Válida en Sede Puente Alto y Sede San Miguel
+- Este código puede ser canjeado hasta 3 meses a contar de la fecha de recepción de esta Giftcard
+{% if dedicatoria %}
+DEDICATORIA:
+"{{ dedicatoria }}" — {{ buyer_name }}
+{% endif %}
+TU CÓDIGO DE CANJE:
+{{ coupon_code }}
+
+¿CÓMO CANJEARLA?
+1. Inicia sesión en Cima Pilates aquí: {{ redeem_login_url }}
+   (Si aún no tienes cuenta, créala gratis aquí: {{ register_url }}. Si ya tienes usuario, no necesitas crear uno nuevo).
+2. Al ingresar llegarás directo a la selección de planes.
+3. Marca la casilla "Tengo una giftcard", pega tu código y confirma con total $0.
+
+¡Te esperamos en Cima Pilates!
+{{ site_url }}

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>¡Tu Giftcard fue canjeada! — Cima Pilates</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4efe6;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;color:#2f3a25;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f4efe6;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background-color:#ffffff;border-radius:24px;overflow:hidden;border:1px solid #e5dccb;">
+          <tr>
+            <td style="background:linear-gradient(135deg,#2f3a25 0%,#4e6139 100%);padding:34px 32px;text-align:center;">
+              <p style="margin:0 0 8px 0;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#e5cfa6;font-weight:700;">CIMA PILATES · PLAN ACTIVO</p>
+              <h1 style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:28px;color:#ffffff;font-weight:normal;">¡Giftcard canjeada con éxito! 💚✨</h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:32px;">
+              <p style="margin:0 0 16px 0;font-size:16px;color:#2f3a25;">Hola <strong>{{ full_name }}</strong>,</p>
+              <p style="margin:0 0 22px 0;font-size:15px;line-height:1.65;color:#4a5340;">
+                Confirmamos el canje de tu Giftcard (código <strong>{{ coupon_code }}</strong>) con total <strong>$0</strong>. Tu plan ya está activo y puedes empezar a agendar tus clases en cualquiera de nuestras dos sedes.
+              </p>
+
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f6f9f2;border:1px solid #d5e2c6;border-radius:16px;margin-bottom:24px;">
+                <tr>
+                  <td style="padding:18px 22px;font-size:14px;color:#2f3a25;">
+                    <p style="margin:0 0 8px 0;"><strong>Plan activado:</strong> {{ plan_name }}</p>
+                    <p style="margin:0 0 8px 0;"><strong>Clases disponibles:</strong> {{ base_classes }} base + {{ bonus_classes }} de regalo = <strong>{{ total_classes }} clases</strong></p>
+                    <p style="margin:0;"><strong>Sedes habilitadas:</strong> Puente Alto y San Miguel</p>
+                  </td>
+                </tr>
+              </table>
+
+              <div style="text-align:center;">
+                <a href="{{ schedule_url }}" style="display:inline-block;padding:14px 30px;border-radius:999px;background-color:#495637;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none;">
+                  Ir a agendar mis clases →
+                </a>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#f8f5ef;border-top:1px solid #ebe3d3;padding:18px 32px;text-align:center;font-size:12px;color:#6c7560;">
+              Cima Pilates · ¡Bienvenida a nuestra comunidad! · <a href="{{ site_url }}" style="color:#495637;">cimapilates.cl</a>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

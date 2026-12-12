@@ -12,6 +12,8 @@ from .models import (
 	BenefitCouponType,
 	BenefitCouponUsage,
 	ClassSession,
+	GiftcardOrder,
+	GiftcardOrderStatus,
 	LandingLead,
 	PaymentMethod,
 	PlanBillingPeriod,
@@ -22,20 +24,34 @@ from .models import (
 	SingleClassBookingStatus,
 	StudentPartnerCoupon,
 )
-from utils.rut import normalize_rut
+from utils.rut import normalize_rut, validate_rut_dv
 
 
 COUPON_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 COUPON_POOL_SIZE = 30
 
 
-def generate_unique_coupon_code() -> str:
+def generate_unique_coupon_code(prefix: str = "VN") -> str:
+	clean_prefix = (prefix or "VN").strip().upper()
 	while True:
 		part1 = "".join(secrets.choice(COUPON_ALPHABET) for _ in range(4))
 		part2 = "".join(secrets.choice(COUPON_ALPHABET) for _ in range(4))
-		code = f"VN-{part1}-{part2}"
+		code = f"{clean_prefix}-{part1}-{part2}"
 		if not BenefitCoupon.objects.filter(code=code).exists():
 			return code
+
+
+def create_giftcard_coupon(order: GiftcardOrder) -> BenefitCoupon:
+	"""Reutiliza el motor de cupones existente (BenefitCoupon) para emitir el código único de Giftcard."""
+	if order.coupon_id and order.coupon:
+		return order.coupon
+	coupon = BenefitCoupon.objects.create(
+		code=generate_unique_coupon_code(prefix="GC"),
+		coupon_type=BenefitCouponType.GIFTCARD,
+		partner_name="Giftcard Cima Pilates",
+		is_active=True,
+	)
+	return coupon
 
 
 def generate_unique_student_styleplus_code() -> str:
@@ -721,3 +737,176 @@ class SingleClassPublicBookingForm(forms.Form):
 				single_class_booking=booking,
 			)
 		return booking
+
+
+class GiftcardPurchaseForm(forms.Form):
+	design_key = forms.ChoiceField(
+		choices=[
+			("design_1", "Clásica Botánica"),
+			("design_2", "Navidad Cima"),
+			("design_3", "Minimal Crema"),
+		]
+	)
+	plan_slug = forms.CharField(max_length=50)
+	dedicatoria = forms.CharField(required=False, max_length=400)
+	buyer_name = forms.CharField(max_length=150)
+	buyer_rut = forms.CharField(max_length=20)
+	buyer_email = forms.EmailField(max_length=100)
+	recipient_name = forms.CharField(max_length=150)
+	recipient_rut = forms.CharField(max_length=20)
+	recipient_email = forms.EmailField(max_length=100)
+	send_immediately = forms.BooleanField(required=False, initial=False)
+	scheduled_send_at = forms.CharField(required=False, max_length=32)
+	metodo_pago = forms.ChoiceField(
+		choices=[
+			(PaymentMethod.LINK, "Link de pago"),
+			(PaymentMethod.TRANSFER, "Transferencia bancaria"),
+		]
+	)
+	comprobante = forms.FileField(required=False)
+	submission_token = forms.CharField(required=False, max_length=64)
+
+	def __init__(self, *args, **kwargs):
+		super().__init__(*args, **kwargs)
+		self.plan = None
+		self.parsed_scheduled_dt = None
+
+	def clean_plan_slug(self):
+		from .emails import GIFTCARD_BONUS_BY_CLASSES
+
+		slug = (self.cleaned_data.get("plan_slug") or "").strip()
+		plan = (
+			PlanCatalog.objects.filter(
+				slug=slug,
+				activo=True,
+				es_clase_suelta=False,
+				clases_por_mes__in=list(GIFTCARD_BONUS_BY_CLASSES.keys()),
+			)
+			.exclude(slug="plan-am")
+			.first()
+		)
+		if not plan:
+			raise forms.ValidationError("Selecciona un plan mensual válido para la Giftcard.")
+		self.plan = plan
+		return slug
+
+	def clean_buyer_rut(self):
+		raw = (self.cleaned_data.get("buyer_rut") or "").strip()
+		try:
+			return validate_rut_dv(raw)
+		except ValueError as exc:
+			raise forms.ValidationError(str(exc))
+
+	def clean_recipient_rut(self):
+		raw = (self.cleaned_data.get("recipient_rut") or "").strip()
+		try:
+			return validate_rut_dv(raw)
+		except ValueError as exc:
+			raise forms.ValidationError(str(exc))
+
+	def clean_buyer_email(self):
+		return (self.cleaned_data.get("buyer_email") or "").strip().lower()
+
+	def clean_recipient_email(self):
+		return (self.cleaned_data.get("recipient_email") or "").strip().lower()
+
+	def clean_dedicatoria(self):
+		return (self.cleaned_data.get("dedicatoria") or "").strip()
+
+	def clean_comprobante(self):
+		uploaded = self.cleaned_data.get("comprobante")
+		if not uploaded:
+			return None
+		ext = Path(uploaded.name).suffix.lower()
+		allowed_exts = {".jpg", ".jpeg", ".png", ".webp", ".pdf"}
+		if ext not in allowed_exts:
+			raise forms.ValidationError("Formato de comprobante no válido. Usa JPG, PNG, WEBP o PDF.")
+		if uploaded.size > 8 * 1024 * 1024:
+			raise forms.ValidationError("El comprobante no puede superar los 8 MB.")
+		return uploaded
+
+	def clean(self):
+		from datetime import datetime
+		from .emails import CHILE_TZ, get_chile_now
+
+		cleaned_data = super().clean()
+		send_immediately = bool(cleaned_data.get("send_immediately"))
+		raw_sched = (cleaned_data.get("scheduled_send_at") or "").strip()
+
+		if not send_immediately:
+			if not raw_sched:
+				self.add_error(
+					"scheduled_send_at",
+					"Selecciona una fecha y hora de envío, o marca 'Deseo enviarla ahora'.",
+				)
+			else:
+				parsed = None
+				for fmt in ("%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M:%S"):
+					try:
+						parsed = datetime.strptime(raw_sched, fmt)
+						break
+					except ValueError:
+						continue
+				if parsed is None:
+					self.add_error("scheduled_send_at", "Formato de fecha y hora no válido.")
+				else:
+					local_dt = parsed.replace(tzinfo=CHILE_TZ)
+					now_cl = get_chile_now()
+					max_dt = datetime(now_cl.year, 12, 25, 0, 0, tzinfo=CHILE_TZ)
+					min_dec = datetime(now_cl.year, 12, 1, 0, 0, tzinfo=CHILE_TZ)
+					if local_dt < min_dec or local_dt > max_dt:
+						self.add_error(
+							"scheduled_send_at",
+							f"El envío programado debe ser en diciembre, hasta el 25/12/{now_cl.year} a las 00:00 hrs.",
+						)
+					else:
+						self.parsed_scheduled_dt = local_dt
+		else:
+			self.parsed_scheduled_dt = None
+
+		metodo_pago = cleaned_data.get("metodo_pago")
+		comprobante = cleaned_data.get("comprobante")
+		if metodo_pago == PaymentMethod.TRANSFER and not comprobante:
+			self.add_error(
+				"comprobante",
+				"Para pagos por transferencia debes adjuntar obligatoriamente el comprobante.",
+			)
+
+		return cleaned_data
+
+	def save(self) -> GiftcardOrder:
+		from .emails import GIFTCARD_BONUS_BY_CLASSES
+
+		token = (self.cleaned_data.get("submission_token") or "").strip() or uuid4().hex
+		existing = GiftcardOrder.objects.filter(submission_token=token).first()
+		if existing:
+			return existing
+
+		comprobante = self.cleaned_data.get("comprobante")
+		comprobante_path = None
+		if comprobante:
+			extension = Path(comprobante.name).suffix.lower()
+			filename = f"giftcards/comprobantes/{uuid4().hex}{extension}"
+			comprobante_path = default_storage.save(filename, comprobante)
+
+		bonus_classes = GIFTCARD_BONUS_BY_CLASSES.get(self.plan.clases_por_mes, 1)
+		order = GiftcardOrder.objects.create(
+			plan=self.plan,
+			bonus_classes=bonus_classes,
+			precio_total=self.plan.precio_mensual,
+			design_key=self.cleaned_data["design_key"],
+			dedicatoria=self.cleaned_data.get("dedicatoria") or None,
+			buyer_name=self.cleaned_data["buyer_name"].strip(),
+			buyer_rut=self.cleaned_data["buyer_rut"],
+			buyer_email=self.cleaned_data["buyer_email"],
+			recipient_name=self.cleaned_data["recipient_name"].strip(),
+			recipient_rut=self.cleaned_data["recipient_rut"],
+			recipient_email=self.cleaned_data["recipient_email"],
+			send_immediately=bool(self.cleaned_data.get("send_immediately")),
+			scheduled_send_at=self.parsed_scheduled_dt,
+			metodo_pago=self.cleaned_data["metodo_pago"],
+			comprobante_path=comprobante_path,
+			estado=GiftcardOrderStatus.PENDING,
+			submission_token=token,
+		)
+		return order

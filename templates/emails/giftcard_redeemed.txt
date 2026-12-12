@@ -1,0 +1,13 @@
+Hola {{ full_name }},
+
+¡Tu Giftcard de Cima Pilates (código {{ coupon_code }}) fue canjeada con éxito por $0!
+
+DETALLE DE TU PLAN ACTIVO:
+- Plan: {{ plan_name }}
+- Clases disponibles: {{ base_classes }} base + {{ bonus_classes }} de regalo = {{ total_classes }} clases totales
+- Sedes: Puente Alto y San Miguel
+
+Ya puedes agendar tus clases aquí: {{ schedule_url }}
+
+¡Bienvenida a Cima Pilates!
+{{ site_url }}

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tenemos un regalo para ti — Cima Pilates</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f3ede2;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;color:#2f3a25;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f3ede2;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;background-color:#ffffff;border-radius:28px;overflow:hidden;border:1px solid #e4d8c3;box-shadow:0 16px 40px rgba(47,58,37,0.10);">
+          <!-- Hero Header -->
+          <tr>
+            <td style="background:linear-gradient(135deg,#2c3723 0%,#495637 60%,#5f6f49 100%);padding:40px 32px 34px 32px;text-align:center;">
+              <p style="margin:0 0 10px 0;font-size:11px;letter-spacing:3.5px;text-transform:uppercase;color:#e5cfa6;font-weight:700;">CIMA PILATES · GIFTCARD DIGITAL</p>
+              <h1 style="margin:0;font-family:Georgia,'Times New Roman',serif;font-size:34px;line-height:1.2;color:#ffffff;font-weight:normal;">Tenemos un regalo para ti</h1>
+              <p style="margin:12px auto 0 auto;max-width:460px;font-size:15px;line-height:1.6;color:#ece7db;">
+                Hola <strong>{{ recipient_name }}</strong>, <strong>{{ buyer_name }}</strong> quiso hacerte este hermoso presente para que te dediques un tiempo, cuides tu salud y disfrutes del Pilates Reformer en Cima Pilates.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Central Giftcard Image -->
+          <tr>
+            <td style="padding:32px 28px 16px 28px;text-align:center;background-color:#ffffff;">
+              <div style="border-radius:20px;overflow:hidden;border:1px solid #e5dac6;box-shadow:0 12px 28px rgba(47,58,37,0.12);display:inline-block;max-width:100%;">
+                <img src="{{ giftcard_image_url }}" alt="Giftcard Cima Pilates — {{ design_name }}" style="display:block;width:100%;max-width:520px;height:auto;border:0;" />
+              </div>
+              <p style="margin:14px 0 0 0;font-size:13px;color:#6c7560;">
+                Incluye <strong style="color:#2f3a25;">{{ plan_name }} ({{ base_classes }} clases + {{ bonus_classes }} de regalo = {{ total_classes }} clases totales)</strong> · Válida en Puente Alto y San Miguel
+              </p>
+            </td>
+          </tr>
+
+          {% if dedicatoria %}
+          <!-- Dedication -->
+          <tr>
+            <td style="padding:10px 32px 18px 32px;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#faf6ee;border-left:4px solid #b9734c;border-radius:0 14px 14px 0;">
+                <tr>
+                  <td style="padding:18px 22px;">
+                    <p style="margin:0 0 6px 0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b9734c;font-weight:700;">DEDICATORIA PARA TI</p>
+                    <p style="margin:0;font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:16px;line-height:1.6;color:#2f3a25;">
+                      “{{ dedicatoria }}”
+                    </p>
+                    <p style="margin:10px 0 0 0;font-size:13px;color:#6c7560;text-align:right;">— Con cariño, {{ buyer_name }}</p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          {% endif %}
+
+          <!-- Redemption Code Box -->
+          <tr>
+            <td style="padding:12px 32px 24px 32px;text-align:center;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#2f3a25;border-radius:18px;">
+                <tr>
+                  <td style="padding:24px 20px;text-align:center;">
+                    <p style="margin:0 0 8px 0;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#d9c298;font-weight:700;">TU CÓDIGO DE CANJE</p>
+                    <p style="margin:0;font-family:'Courier New',Courier,monospace;font-size:28px;letter-spacing:4px;font-weight:700;color:#ffffff;">
+                      {{ coupon_code }}
+                    </p>
+                    <p style="margin:10px 0 0 0;font-size:12px;color:#cfd7c5;">
+                      Este código puede ser canjeado hasta 3 meses a contar de la fecha de recepción de esta Giftcard · Canjéalo en la casilla “Tengo una giftcard”
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Instructions & CTA -->
+          <tr>
+            <td style="padding:0 32px 34px 32px;text-align:center;">
+              <p style="margin:0 0 18px 0;font-size:14px;line-height:1.65;color:#4a5340;">
+                Para activar tu regalo, inicia sesión en <strong>Cima Pilates</strong> (si aún no tienes cuenta, solo debes crear tu usuario primero; si ya eres alumna, no necesitas crear una nueva). Al ingresar irás directo a la selección de planes para canjear tu código con total <strong>$0</strong>.
+              </p>
+
+              <table role="presentation" cellspacing="0" cellpadding="0" align="center" style="margin:0 auto 14px auto;">
+                <tr>
+                  <td style="border-radius:999px;background-color:#b9734c;">
+                    <a href="{{ redeem_login_url }}" style="display:inline-block;padding:15px 34px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;letter-spacing:0.4px;">
+                      Iniciar sesión y canjear mi Giftcard →
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:0;font-size:13px;color:#6c7560;">
+                ¿Primera vez en Cima Pilates? <a href="{{ register_url }}" style="color:#495637;font-weight:700;text-decoration:underline;">Crea tu cuenta gratis aquí</a>
+              </p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td style="background-color:#f8f5ef;border-top:1px solid #ebe3d3;padding:20px 32px;text-align:center;">
+              <p style="margin:0 0 6px 0;font-size:12px;color:#6c7560;">Cima Pilates · Sede Puente Alto (Metro Sótero del Río) &amp; Sede San Miguel (Metro El Llano)</p>
+              <p style="margin:0;font-size:11px;color:#8e9683;">Te esperamos con calcetines antideslizantes y ropa cómoda · <a href="{{ site_url }}" style="color:#495637;text-decoration:underline;">cimapilates.cl</a></p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

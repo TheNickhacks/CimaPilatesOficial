@@ -1,0 +1,428 @@
+{% load static %}
+<!-- MODAL WIZARD DE COMPRA GIFTCARD (7 PASOS CON BARRA DE PROGRESO) -->
+<div x-data="{
+    open: false,
+    step: 1,
+    totalSteps: 7,
+    isSubmitting: false,
+    submittedOk: false,
+    successMessage: '',
+    errorMsg: '',
+    copiedTransfer: false,
+    submissionToken: '',
+    designs: [
+      {% for d in giftcard_designs %}
+      { key: '{{ d.key }}', name: '{{ d.name|escapejs }}', subtitle: '{{ d.subtitle|escapejs }}', img: '{% static d.static_path %}' }{% if not forloop.last %},{% endif %}
+      {% endfor %}
+    ],
+    plans: [],
+    init() {
+      try {
+        const el = document.getElementById('gc-plans-json');
+        this.plans = el ? JSON.parse(el.textContent || '[]') : [];
+      } catch (e) { this.plans = []; }
+    },
+    form: {
+      design_key: 'design_1',
+      plan_slug: '{{ giftcard_plans.1.slug|default:giftcard_plans.0.slug|default:'plan-8' }}',
+      dedicatoria: '',
+      buyer_name: '',
+      buyer_rut: '',
+      buyer_email: '',
+      recipient_name: '',
+      recipient_rut: '',
+      recipient_email: '',
+      send_immediately: false,
+      scheduled_send_at: '{{ giftcard_year }}-12-24T20:00',
+      metodo_pago: 'transferencia',
+    },
+    get currentPlan() {
+      return this.plans.find(p => p.slug === this.form.plan_slug) || this.plans[0];
+    },
+    get currentDesign() {
+      return this.designs.find(d => d.key === this.form.design_key) || this.designs[0];
+    },
+    get progressPercent() {
+      return Math.round((this.step / this.totalSteps) * 100);
+    },
+    get stepTitle() {
+      const titles = {
+        1: 'Elige el diseño de tu Giftcard',
+        2: 'Selecciona el plan mensual',
+        3: 'Agrega una dedicatoria (opcional)',
+        4: 'Datos de quien compra',
+        5: 'Datos de quien recibe el regalo',
+        6: 'Configura la fecha y hora de envío',
+        7: 'Realiza el pago y envía tu solicitud'
+      };
+      return titles[this.step] || '';
+    },
+    initToken() {
+      this.submissionToken = 'gc-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+    },
+    openModal(detail) {
+      if (detail && detail.designKey) this.form.design_key = detail.designKey;
+      if (detail && detail.planSlug) this.form.plan_slug = detail.planSlug;
+      this.step = 1;
+      this.errorMsg = '';
+      this.submittedOk = false;
+      this.successMessage = '';
+      this.isSubmitting = false;
+      this.initToken();
+      this.open = true;
+    },
+    validateRutCL(rut) {
+      if (!rut) return false;
+      const clean = rut.replace(/\./g, '').replace(/-/g, '').trim().toUpperCase();
+      if (clean.length < 8 || clean.length > 9) return false;
+      const body = clean.slice(0, -1);
+      const dv = clean.slice(-1);
+      if (!/^\d+$/.test(body)) return false;
+      let sum = 0, mult = 2;
+      for (let i = body.length - 1; i >= 0; i--) {
+        sum += parseInt(body[i], 10) * mult;
+        mult = mult === 7 ? 2 : mult + 1;
+      }
+      const res = 11 - (sum % 11);
+      const expected = res === 11 ? '0' : (res === 10 ? 'K' : String(res));
+      return dv === expected;
+    },
+    validateEmail(email) {
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((email || '').trim());
+    },
+    nextStep() {
+      this.errorMsg = '';
+      if (this.step === 4) {
+        if (!this.form.buyer_name.trim()) { this.errorMsg = 'Ingresa el nombre de quien compra.'; return; }
+        if (!this.validateRutCL(this.form.buyer_rut)) { this.errorMsg = 'Ingresa un RUT chileno válido para quien compra (ej: 12.345.678-9).'; return; }
+        if (!this.validateEmail(this.form.buyer_email)) { this.errorMsg = 'Ingresa un correo válido para quien compra.'; return; }
+      }
+      if (this.step === 5) {
+        if (!this.form.recipient_name.trim()) { this.errorMsg = 'Ingresa el nombre de quien recibe el regalo.'; return; }
+        if (!this.validateRutCL(this.form.recipient_rut)) { this.errorMsg = 'Ingresa un RUT chileno válido para quien recibe (ej: 12.345.678-9).'; return; }
+        if (!this.validateEmail(this.form.recipient_email)) { this.errorMsg = 'Ingresa un correo válido para quien recibe.'; return; }
+      }
+      if (this.step === 6 && !this.form.send_immediately) {
+        if (!this.form.scheduled_send_at) { this.errorMsg = 'Selecciona fecha y hora de envío, o marca Deseo enviarla ahora.'; return; }
+        if (this.form.scheduled_send_at < '{{ giftcard_min_schedule }}' || this.form.scheduled_send_at > '{{ giftcard_max_schedule }}') {
+          this.errorMsg = 'La fecha debe estar en diciembre, hasta el 25/12/{{ giftcard_year }} a las 00:00 hrs.';
+          return;
+        }
+      }
+      if (this.step < this.totalSteps) this.step++;
+    },
+    prevStep() {
+      this.errorMsg = '';
+      if (this.step > 1) this.step--;
+    },
+    copyTransferData() {
+      const txt = 'Nombre: {{ transfer_details.nombre|escapejs }}\nRUT: {{ transfer_details.rut|escapejs }}\nBanco: {{ transfer_details.banco|escapejs }}\nTipo Cuenta: {{ transfer_details.tipo_cuenta|escapejs }}\nNúmero: {{ transfer_details.numero_cuenta|escapejs }}\nCorreo: {{ transfer_details.email|escapejs }}';
+      navigator.clipboard.writeText(txt).then(() => {
+        this.copiedTransfer = true;
+        setTimeout(() => this.copiedTransfer = false, 2500);
+      });
+    },
+    async submitOrder() {
+      if (this.isSubmitting) return;
+      this.errorMsg = '';
+      const fileInput = this.$refs.comprobanteFile;
+      if (this.form.metodo_pago === 'transferencia' && (!fileInput || !fileInput.files || !fileInput.files.length)) {
+        this.errorMsg = 'Para pago por transferencia debes adjuntar obligatoriamente el comprobante.';
+        return;
+      }
+      this.isSubmitting = true;
+      try {
+        const fd = new FormData();
+        fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+        fd.append('design_key', this.form.design_key);
+        fd.append('plan_slug', this.form.plan_slug);
+        fd.append('dedicatoria', this.form.dedicatoria);
+        fd.append('buyer_name', this.form.buyer_name);
+        fd.append('buyer_rut', this.form.buyer_rut);
+        fd.append('buyer_email', this.form.buyer_email);
+        fd.append('recipient_name', this.form.recipient_name);
+        fd.append('recipient_rut', this.form.recipient_rut);
+        fd.append('recipient_email', this.form.recipient_email);
+        if (this.form.send_immediately) fd.append('send_immediately', 'on');
+        fd.append('scheduled_send_at', this.form.scheduled_send_at);
+        fd.append('metodo_pago', this.form.metodo_pago);
+        fd.append('submission_token', this.submissionToken);
+        if (fileInput && fileInput.files && fileInput.files[0]) {
+          fd.append('comprobante', fileInput.files[0]);
+        }
+        const resp = await fetch('{% url 'core:giftcard_purchase' %}', {
+          method: 'POST',
+          body: fd,
+          headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) {
+          this.errorMsg = data.error || 'No pudimos registrar tu solicitud. Revisa los datos.';
+          this.isSubmitting = false;
+          return;
+        }
+        this.submittedOk = true;
+        this.successMessage = data.message;
+      } catch (err) {
+        this.errorMsg = 'Ocurrió un problema de conexión. Intenta nuevamente.';
+        this.isSubmitting = false;
+      }
+    }
+  }"
+  @open-giftcard-wizard.window="openModal($event.detail)"
+  x-show="open"
+  x-cloak
+  class="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+
+  <!-- Backdrop -->
+  <div class="fixed inset-0 bg-charcoal/75 backdrop-blur-md" @click="if (!isSubmitting) open = false"></div>
+
+  <!-- Modal Card -->
+  <div class="relative z-10 w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-[2rem] border border-forest/15 bg-white shadow-2xl my-auto">
+    <!-- Top Header & Progress Bar -->
+    <div class="sticky top-0 z-20 border-b border-forest/10 bg-crema/95 px-6 py-4 backdrop-blur-sm">
+      <div class="flex items-center justify-between gap-4">
+        <div>
+          <p class="text-[11px] font-extrabold uppercase tracking-wider text-terracota">
+            🎁 Giftcard Cima Pilates · <span x-show="!submittedOk" x-text="'Paso ' + step + ' de ' + totalSteps"></span><span x-show="submittedOk">Solicitud enviada</span>
+          </p>
+          <h3 class="mt-0.5 font-serif text-xl font-semibold text-forest sm:text-2xl" x-text="submittedOk ? '¡Gracias por regalar bienestar!' : stepTitle"></h3>
+        </div>
+        <button type="button" @click="open = false" aria-label="Cerrar"
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-forest/15 bg-white text-forest hover:bg-terracota hover:text-white transition">
+          ✕
+        </button>
+      </div>
+      <!-- Barra de progreso superior -->
+      <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-forest/10" x-show="!submittedOk">
+        <div class="h-full rounded-full bg-terracota transition-all duration-300" :style="'width: ' + progressPercent + '%'"></div>
+      </div>
+    </div>
+
+    <!-- Body -->
+    <div class="p-6 sm:p-7">
+      <!-- Error Alert -->
+      <div x-show="errorMsg" x-cloak class="mb-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700" x-text="errorMsg"></div>
+
+      <!-- Pantalla de Éxito -->
+      <div x-show="submittedOk" x-cloak class="py-6 text-center space-y-4">
+        <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-forest/10 text-3xl">🎁</div>
+        <h4 class="font-serif text-2xl font-semibold text-forest">¡Solicitud recibida con éxito!</h4>
+        <p class="mx-auto max-w-md text-sm leading-relaxed text-charcoal/80" x-text="successMessage"></p>
+        <p class="text-xs text-charcoal/65">Una vez que nuestro equipo apruebe tu pago, recibirás un correo de confirmación y la Giftcard se enviará según lo configurado.</p>
+        <button type="button" @click="open = false"
+          class="mt-4 inline-flex rounded-full bg-forest px-8 py-3 text-xs font-extrabold uppercase tracking-wider text-white hover:brightness-110">
+          Volver a Cima Pilates
+        </button>
+      </div>
+
+      <!-- Wizard Steps -->
+      <div x-show="!submittedOk">
+        <!-- PASO 1: DISEÑO -->
+        <div x-show="step === 1" class="space-y-4">
+          <p class="text-sm text-charcoal/75">Selecciona cuál de los 3 diseños recibirá en su correo:</p>
+          <div class="grid gap-3 sm:grid-cols-3">
+            <template x-for="d in designs" :key="d.key">
+              <button type="button" @click="form.design_key = d.key"
+                :class="form.design_key === d.key ? 'border-terracota ring-2 ring-terracota bg-crema/60' : 'border-forest/15 bg-white hover:border-forest/40'"
+                class="overflow-hidden rounded-2xl border-2 p-2.5 text-left transition">
+                <div class="aspect-[16/10] w-full overflow-hidden rounded-xl bg-crema">
+                  <img :src="d.img" :alt="d.name" class="h-full w-full object-cover" />
+                </div>
+                <div class="mt-2 flex items-center justify-between px-1">
+                  <div>
+                    <p class="text-sm font-bold text-forest" x-text="d.name"></p>
+                    <p class="text-[11px] text-charcoal/65" x-text="d.subtitle"></p>
+                  </div>
+                  <span x-show="form.design_key === d.key" class="text-xs font-extrabold text-terracota">✓</span>
+                </div>
+              </button>
+            </template>
+          </div>
+        </div>
+
+        <!-- PASO 2: PLAN MENSUAL -->
+        <div x-show="step === 2" class="space-y-3">
+          <p class="text-sm text-charcoal/75">Todos los planes mensuales en Giftcard incluyen clases extra de regalo:</p>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <template x-for="p in plans" :key="p.slug">
+              <button type="button" @click="form.plan_slug = p.slug"
+                :class="form.plan_slug === p.slug ? 'border-forest bg-forest text-white shadow-md' : 'border-forest/15 bg-white text-charcoal hover:border-terracota'"
+                class="rounded-2xl border-2 p-4 text-left transition">
+                <div class="flex items-center justify-between">
+                  <span class="font-serif text-xl font-semibold" x-text="p.clases_base + ' clases'"></span>
+                  <span class="rounded-full px-2.5 py-0.5 text-[11px] font-extrabold"
+                    :class="form.plan_slug === p.slug ? 'bg-terracota text-white' : 'bg-terracota/15 text-terracota'"
+                    x-text="'+' + p.bonus + ' de regalo'"></span>
+                </div>
+                <p class="mt-1 text-xs opacity-80" x-text="'Total: ' + p.total_clases + ' clases · Puente Alto y San Miguel'"></p>
+                <p class="mt-3 font-serif text-2xl font-bold" x-text="'$' + p.precio_formateado"></p>
+              </button>
+            </template>
+          </div>
+        </div>
+
+        <!-- PASO 3: DEDICATORIA OPCIONAL -->
+        <div x-show="step === 3" class="space-y-3">
+          <label class="block text-sm font-semibold text-forest">Dedicatoria personalizada (opcional)</label>
+          <p class="text-xs text-charcoal/70">Si la completas, aparecerá justo debajo de la imagen de la Giftcard en el correo.</p>
+          <textarea x-model="form.dedicatoria" maxlength="400" rows="4"
+            placeholder="Ej: ¡Feliz Navidad! Te regalo este espacio para que te cuides y disfrutes un momento solo para ti..."
+            class="w-full rounded-2xl border border-forest/20 bg-crema/40 p-4 text-sm text-charcoal outline-none focus:border-forest focus:ring-2 focus:ring-forest/10"></textarea>
+          <p class="text-right text-[11px] text-charcoal/55" x-text="(form.dedicatoria || '').length + ' / 400 caracteres'"></p>
+        </div>
+
+        <!-- PASO 4: DATOS QUIEN COMPRA -->
+        <div x-show="step === 4" class="space-y-4">
+          <p class="text-sm text-charcoal/75">Te enviaremos a este correo el acuse de recibo y la confirmación cuando aprobemos tu pago.</p>
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-forest">Nombre completo *</label>
+            <input type="text" x-model="form.buyer_name" placeholder="Ej: Camila Rojas"
+              class="mt-1.5 w-full rounded-xl border border-forest/20 bg-crema/40 px-4 py-3 text-sm outline-none focus:border-forest" />
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-forest">RUT chileno *</label>
+              <input type="text" x-model="form.buyer_rut" placeholder="Ej: 18.456.789-K"
+                class="mt-1.5 w-full rounded-xl border border-forest/20 bg-crema/40 px-4 py-3 text-sm outline-none focus:border-forest" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-forest">Correo electrónico *</label>
+              <input type="email" x-model="form.buyer_email" placeholder="tu@correo.cl"
+                class="mt-1.5 w-full rounded-xl border border-forest/20 bg-crema/40 px-4 py-3 text-sm outline-none focus:border-forest" />
+            </div>
+          </div>
+        </div>
+
+        <!-- PASO 5: DATOS QUIEN RECIBE -->
+        <div x-show="step === 5" class="space-y-4">
+          <p class="text-sm text-charcoal/75">A este correo llegará la Giftcard digital con su diseño, dedicatoria y código de canje.</p>
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-forest">Nombre de quien recibe *</label>
+            <input type="text" x-model="form.recipient_name" placeholder="Ej: Valentina Soto"
+              class="mt-1.5 w-full rounded-xl border border-forest/20 bg-crema/40 px-4 py-3 text-sm outline-none focus:border-forest" />
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-forest">RUT chileno *</label>
+              <input type="text" x-model="form.recipient_rut" placeholder="Ej: 19.234.567-8"
+                class="mt-1.5 w-full rounded-xl border border-forest/20 bg-crema/40 px-4 py-3 text-sm outline-none focus:border-forest" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider text-forest">Correo de la beneficiaria *</label>
+              <input type="email" x-model="form.recipient_email" placeholder="beneficiaria@correo.cl"
+                class="mt-1.5 w-full rounded-xl border border-forest/20 bg-crema/40 px-4 py-3 text-sm outline-none focus:border-forest" />
+            </div>
+          </div>
+        </div>
+
+        <!-- PASO 6: PROGRAMACIÓN DE ENVÍO -->
+        <div x-show="step === 6" class="space-y-4">
+          <p class="text-sm text-charcoal/75">Puedes programar el envío para cualquier día y hora de diciembre (hasta el <strong>25/12 a las 00:00 hrs</strong>, hora Chile) o enviarla de inmediato apenas aprobemos el pago.</p>
+
+          <label class="flex items-center gap-3 rounded-2xl border border-forest/20 bg-crema/50 p-4 cursor-pointer">
+            <input type="checkbox" x-model="form.send_immediately" class="h-5 w-5 rounded border-forest/30 text-terracota focus:ring-terracota" />
+            <div>
+              <span class="text-sm font-bold text-forest">Deseo enviarla ahora</span>
+              <p class="text-xs text-charcoal/70">Se enviará automáticamente apenas nuestro equipo apruebe tu pago.</p>
+            </div>
+          </label>
+
+          <div x-show="!form.send_immediately" class="rounded-2xl border border-forest/15 bg-white p-4">
+            <label class="block text-xs font-bold uppercase tracking-wider text-forest">Fecha y hora de envío (máx. 25/12 00:00 hrs) *</label>
+            <input type="datetime-local" x-model="form.scheduled_send_at"
+              min="{{ giftcard_min_schedule }}" max="{{ giftcard_max_schedule }}"
+              class="mt-2 w-full rounded-xl border border-forest/20 bg-crema/40 px-4 py-3 text-sm outline-none focus:border-forest" />
+            <p class="mt-2 text-[11px] text-charcoal/65">La vigencia de 3 meses comienza a correr desde el momento en que se envía la Giftcard al correo.</p>
+          </div>
+        </div>
+
+        <!-- PASO 7: PAGO -->
+        <div x-show="step === 7" class="space-y-4">
+          <!-- Resumen rápido -->
+          <div class="rounded-2xl border border-forest/15 bg-crema/60 p-4 text-xs sm:text-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-bold text-forest" x-text="currentPlan ? (currentPlan.nombre + ' (+' + currentPlan.bonus + ' regalo = ' + currentPlan.total_clases + ' clases)') : ''"></span>
+              <span class="font-serif text-xl font-bold text-terracota" x-text="currentPlan ? ('$' + currentPlan.precio_formateado) : ''"></span>
+            </div>
+            <p class="mt-1 text-xs text-charcoal/75">
+              Para <strong x-text="form.recipient_name"></strong> (<span x-text="form.recipient_email"></span>) · Diseño <strong x-text="currentDesign.name"></strong>
+            </p>
+          </div>
+
+          <!-- Selector método de pago -->
+          <div class="grid grid-cols-2 gap-3">
+            <button type="button" @click="form.metodo_pago = 'transferencia'"
+              :class="form.metodo_pago === 'transferencia' ? 'border-forest bg-forest text-white' : 'border-forest/20 bg-white text-forest'"
+              class="rounded-2xl border-2 px-4 py-3 text-xs font-extrabold uppercase tracking-wider transition">
+              🏦 Transferencia
+            </button>
+            <button type="button" @click="form.metodo_pago = 'link_pago'"
+              :class="form.metodo_pago === 'link_pago' ? 'border-forest bg-forest text-white' : 'border-forest/20 bg-white text-forest'"
+              class="rounded-2xl border-2 px-4 py-3 text-xs font-extrabold uppercase tracking-wider transition">
+              💳 Link de pago
+            </button>
+          </div>
+
+          <!-- Opción Transferencia -->
+          <div x-show="form.metodo_pago === 'transferencia'" class="space-y-4 rounded-2xl border border-forest/15 bg-white p-4">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-extrabold uppercase tracking-wider text-forest">Datos de transferencia</p>
+              <button type="button" @click="copyTransferData()"
+                class="rounded-full bg-sage px-3.5 py-1.5 text-xs font-bold text-forest hover:bg-forest hover:text-white transition">
+                <span x-show="!copiedTransfer">📋 Copiar datos</span>
+                <span x-show="copiedTransfer">✓ ¡Copiados!</span>
+              </button>
+            </div>
+            <div class="grid gap-1.5 text-xs text-charcoal/85 sm:grid-cols-2">
+              <p><strong>Nombre:</strong> {{ transfer_details.nombre }}</p>
+              <p><strong>RUT:</strong> {{ transfer_details.rut }}</p>
+              <p><strong>Banco:</strong> {{ transfer_details.banco }}</p>
+              <p><strong>Cuenta:</strong> {{ transfer_details.tipo_cuenta }} · {{ transfer_details.numero_cuenta }}</p>
+              <p class="sm:col-span-2"><strong>Correo:</strong> {{ transfer_details.email }}</p>
+            </div>
+            <div class="border-t border-forest/10 pt-3">
+              <label class="block text-xs font-bold uppercase tracking-wider text-terracota">Adjuntar comprobante de transferencia (obligatorio) *</label>
+              <input type="file" x-ref="comprobanteFile" accept=".jpg,.jpeg,.png,.webp,.pdf"
+                class="mt-2 block w-full text-xs text-charcoal file:mr-3 file:rounded-full file:border-0 file:bg-forest file:px-4 file:py-2 file:text-xs file:font-bold file:text-white hover:file:brightness-110" />
+            </div>
+          </div>
+
+          <!-- Opción Link de pago -->
+          <div x-show="form.metodo_pago === 'link_pago'" class="space-y-3 rounded-2xl border border-forest/15 bg-white p-4">
+            <p class="text-xs text-charcoal/80">Realiza el pago en el link oficial de tu plan y luego presiona <strong>Enviar solicitud</strong> para que nuestro equipo lo valide y active tu Giftcard:</p>
+            <template x-if="currentPlan && currentPlan.link_pago">
+              <a :href="currentPlan.link_pago" target="_blank" rel="noopener noreferrer"
+                class="inline-flex items-center gap-2 rounded-full bg-terracota px-5 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white shadow hover:brightness-110">
+                💳 Abrir link de pago ($<span x-text="currentPlan.precio_formateado"></span>) ↗
+              </a>
+            </template>
+            <template x-if="!currentPlan || !currentPlan.link_pago">
+              <p class="text-xs font-semibold text-terracota">Si el link de este plan no está disponible, utiliza la opción de Transferencia.</p>
+            </template>
+          </div>
+        </div>
+
+        <!-- Botones de navegación del Wizard -->
+        <div class="mt-7 flex items-center justify-between border-t border-forest/10 pt-5">
+          <button type="button" @click="prevStep()" x-show="step > 1"
+            class="rounded-full border border-forest/20 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-forest hover:bg-crema">
+            ← Atrás
+          </button>
+          <div x-show="step === 1"></div>
+
+          <button type="button" @click="nextStep()" x-show="step < totalSteps"
+            class="rounded-full bg-forest px-7 py-3 text-xs font-extrabold uppercase tracking-wider text-white shadow hover:brightness-110">
+            Continuar →
+          </button>
+
+          <button type="button" @click="submitOrder()" x-show="step === totalSteps" :disabled="isSubmitting"
+            class="rounded-full bg-terracota px-7 py-3 text-xs font-extrabold uppercase tracking-wider text-white shadow-md hover:brightness-110 disabled:opacity-50">
+            <span x-show="!isSubmitting">🎁 Enviar solicitud de Giftcard</span>
+            <span x-show="isSubmitting">Enviando solicitud...</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

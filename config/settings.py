@@ -180,6 +180,18 @@ BENEFITS_DEFAULT_FROM_EMAIL = os.getenv("BENEFITS_DEFAULT_FROM_EMAIL", "Benefici
 BENEFITS_REPLY_TO_EMAIL = os.getenv("BENEFITS_REPLY_TO_EMAIL", "beneficios@cimapilates.cl")
 STYLEPLUS_INSTAGRAM_URL = os.getenv("STYLEPLUS_INSTAGRAM_URL", "https://www.instagram.com/style.plus._/")
 
+# Infraestructura dual de correo con límite diario de 99 envíos por cuenta
+PRIMARY_EMAIL_ACCOUNT = os.getenv("PRIMARY_EMAIL_ACCOUNT", EMAIL_HOST_USER or "sac@cimapilates.cl").strip().lower()
+NOREPLY_EMAIL_HOST = os.getenv("NOREPLY_EMAIL_HOST", EMAIL_HOST or "smtp.hostinger.com")
+NOREPLY_EMAIL_PORT = int(os.getenv("NOREPLY_EMAIL_PORT", str(EMAIL_PORT or 587)))
+NOREPLY_EMAIL_HOST_USER = os.getenv("NOREPLY_EMAIL_HOST_USER", "no-reply@cimapilates.cl").strip()
+NOREPLY_EMAIL_HOST_PASSWORD = os.getenv("NOREPLY_EMAIL_HOST_PASSWORD", "")
+NOREPLY_EMAIL_USE_TLS = os.getenv("NOREPLY_EMAIL_USE_TLS", "True").lower() == "true"
+NOREPLY_EMAIL_USE_SSL = os.getenv("NOREPLY_EMAIL_USE_SSL", "False").lower() == "true"
+NOREPLY_DEFAULT_FROM_EMAIL = os.getenv("NOREPLY_DEFAULT_FROM_EMAIL", "Cima Pilates <no-reply@cimapilates.cl>")
+EMAIL_DAILY_LIMIT_PER_ACCOUNT = int(os.getenv("EMAIL_DAILY_LIMIT_PER_ACCOUNT", "99"))
+CRON_SECRET_TOKEN = os.getenv("CRON_SECRET_TOKEN", "")
+
 LOGIN_REDIRECT_URL = 'core:dashboard_redirect'
 LOGOUT_REDIRECT_URL = 'core:home'
 AUTH_USER_MODEL = 'accounts.User'
