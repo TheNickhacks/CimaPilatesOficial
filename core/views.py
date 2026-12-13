@@ -3450,9 +3450,13 @@ def admin_dashboard(request):
 		.order_by("-updated_at")[:25]
 	)
 	email_quota_snapshot = get_daily_email_quota_snapshot()
+	dec_start = timezone.make_aware(datetime(2026, 12, 1, 0, 0))
 	pending_single_class_bookings = list(
 		SingleClassBooking.objects.select_related("class_session")
-		.filter(estado=SingleClassBookingStatus.PENDING)
+		.filter(
+			estado=SingleClassBookingStatus.PENDING,
+			class_session__starts_at__gte=dec_start,
+		)
 		.order_by("class_session__starts_at", "-created_at")
 	)
 	recent_confirmed_single_classes = list(
@@ -3702,9 +3706,13 @@ def reception_dashboard(request):
 		.order_by("-updated_at")[:20]
 	)
 	email_quota_snapshot = get_daily_email_quota_snapshot()
+	dec_start = timezone.make_aware(datetime(2026, 12, 1, 0, 0))
 	pending_single_class_bookings = list(
 		SingleClassBooking.objects.select_related("class_session")
-		.filter(estado=SingleClassBookingStatus.PENDING)
+		.filter(
+			estado=SingleClassBookingStatus.PENDING,
+			class_session__starts_at__gte=dec_start,
+		)
 		.order_by("class_session__starts_at", "-created_at")
 	)
 	recent_confirmed_single_classes = list(
