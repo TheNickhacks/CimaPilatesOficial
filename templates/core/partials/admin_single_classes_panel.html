@@ -56,11 +56,11 @@
             <div class="grid gap-2 rounded-2xl border border-olive/10 bg-white px-4 py-3 text-xs text-charcoal/85 sm:grid-cols-3">
               <div>
                 <span class="block text-[10px] font-bold uppercase tracking-wider text-charcoal/50">Día</span>
-                <strong class="text-charcoal">{{ booking.class_session.starts_at|date:"l d/m/Y" }}</strong>
+                <strong class="text-charcoal">{{ booking.local_starts_at|date:"l d/m/Y" }}</strong>
               </div>
               <div>
                 <span class="block text-[10px] font-bold uppercase tracking-wider text-charcoal/50">Hora</span>
-                <strong class="text-charcoal">{{ booking.class_session.starts_at|time:"H:i" }} – {{ booking.class_session.ends_at|time:"H:i" }} hrs</strong>
+                <strong class="text-charcoal">{{ booking.local_starts_at|time:"H:i" }} – {{ booking.local_ends_at|time:"H:i" }} hrs</strong>
               </div>
               <div>
                 <span class="block text-[10px] font-bold uppercase tracking-wider text-charcoal/50">Pago</span>

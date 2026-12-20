@@ -2002,6 +2002,47 @@ def _build_public_single_class_context(selected_session_id=None, booking_form=No
 
 
 def home(request):
+	home_cache_key = "cima_home_catalog_v1"
+	cached_home_data = cache.get(home_cache_key)
+	if cached_home_data is None:
+		all_active_plans = list(PlanCatalog.objects.filter(activo=True).order_by("orden", "id"))
+		catalog_plans = [p for p in all_active_plans if not p.es_clase_suelta]
+		single_class_plan = next((p for p in all_active_plans if p.es_clase_suelta), None)
+		if single_class_plan and not getattr(single_class_plan, "descripcion", None):
+			single_class_plan.descripcion = "Perfecta para conocer el estudio o asistir de manera flexible cuando lo necesites."
+		giftcard_plans_qs = sorted(
+			[
+				p
+				for p in catalog_plans
+				if p.clases_por_mes in GIFTCARD_BONUS_BY_CLASSES and p.slug != "plan-am"
+			],
+			key=lambda p: (p.clases_por_mes, p.orden, p.id),
+		)
+		giftcard_plans = []
+		for p in giftcard_plans_qs:
+			bonus = GIFTCARD_BONUS_BY_CLASSES.get(p.clases_por_mes, 1)
+			giftcard_plans.append(
+				{
+					"slug": p.slug,
+					"nombre": p.nombre,
+					"clases_base": p.clases_por_mes,
+					"bonus": bonus,
+					"total_clases": p.clases_por_mes + bonus,
+					"precio": p.precio_mensual,
+					"precio_formateado": p.precio_mensual_formateado,
+					"link_pago": p.link_pago_mensual or p.link_pago or "",
+				}
+			)
+		cached_home_data = {
+			"catalog_plans": catalog_plans,
+			"single_class_plan": single_class_plan,
+			"giftcard_plans": giftcard_plans,
+			"giftcard_plans_json": json.dumps(giftcard_plans),
+			"transfer_ctx": _get_active_transfer_context(),
+		}
+		cache.set(home_cache_key, cached_home_data, timeout=180)
+
+	now_cl = get_chile_now()
 	context = {
 		"hours_week": "Lunes a viernes: 07:10 - 12:00 y 16:00 - 21:00",
 		"hours_saturday": "Sábado: 09:00 - 14:00",
@@ -2012,47 +2053,17 @@ def home(request):
 			{"src": "img/studio-cta.svg", "title": "Bienvenida", "text": "Una experiencia visual cálida y minimalista."},
 		],
 		"benefits": ["Postura", "Movilidad", "Fuerza", "Control", "Respiración"],
-		"catalog_plans": list(PlanCatalog.objects.filter(activo=True, es_clase_suelta=False).order_by("orden", "id")),
+		"catalog_plans": cached_home_data["catalog_plans"],
+		"single_class_plan": cached_home_data["single_class_plan"],
+		"giftcard_plans": cached_home_data["giftcard_plans"],
+		"giftcard_plans_json": cached_home_data["giftcard_plans_json"],
+		"giftcard_designs": GIFTCARD_DESIGNS,
+		"giftcard_designs_json": json.dumps(GIFTCARD_DESIGNS),
+		"giftcard_year": now_cl.year,
+		"giftcard_min_schedule": f"{now_cl.year}-12-01T00:00",
+		"giftcard_max_schedule": f"{now_cl.year}-12-25T00:00",
 	}
-	single_class_plan = PlanCatalog.objects.filter(activo=True, es_clase_suelta=True).first()
-	if single_class_plan and not getattr(single_class_plan, 'descripcion', None):
-		single_class_plan.descripcion = "Perfecta para conocer el estudio o asistir de manera flexible cuando lo necesites."
-	context["single_class_plan"] = single_class_plan
-
-	# Datos para sección y wizard de Giftcard Digital
-	now_cl = get_chile_now()
-	giftcard_plans_qs = (
-		PlanCatalog.objects.filter(
-			activo=True,
-			es_clase_suelta=False,
-			clases_por_mes__in=list(GIFTCARD_BONUS_BY_CLASSES.keys()),
-		)
-		.exclude(slug="plan-am")
-		.order_by("clases_por_mes", "orden", "id")
-	)
-	giftcard_plans = []
-	for p in giftcard_plans_qs:
-		bonus = GIFTCARD_BONUS_BY_CLASSES.get(p.clases_por_mes, 1)
-		giftcard_plans.append(
-			{
-				"slug": p.slug,
-				"nombre": p.nombre,
-				"clases_base": p.clases_por_mes,
-				"bonus": bonus,
-				"total_clases": p.clases_por_mes + bonus,
-				"precio": p.precio_mensual,
-				"precio_formateado": p.precio_mensual_formateado,
-				"link_pago": p.link_pago_mensual or p.link_pago or "",
-			}
-		)
-	context["giftcard_plans"] = giftcard_plans
-	context["giftcard_plans_json"] = json.dumps(giftcard_plans)
-	context["giftcard_designs"] = GIFTCARD_DESIGNS
-	context["giftcard_designs_json"] = json.dumps(GIFTCARD_DESIGNS)
-	context["giftcard_year"] = now_cl.year
-	context["giftcard_min_schedule"] = f"{now_cl.year}-12-01T00:00"
-	context["giftcard_max_schedule"] = f"{now_cl.year}-12-25T00:00"
-	context.update(_get_active_transfer_context())
+	context.update(cached_home_data["transfer_ctx"])
 	return render(request, "core/home.html", context)
 
 
@@ -2667,6 +2678,10 @@ def _build_admin_overview_context(selected_month=None, sede_filter="all"):
 		sede_filter = "all"
 
 	today = selected_month or timezone.localdate()
+	overview_cache_key = f"cima_admin_overview_{today.strftime('%Y-%m')}_{sede_filter}_v1"
+	cached_overview = cache.get(overview_cache_key)
+	if cached_overview is not None:
+		return cached_overview
 	week_start_date = _get_calendar_navigation_start_date(today)
 	if sede_filter in {"all", "puente_alto"}:
 		_ensure_schedule_sessions(week_start_date, DISPLAY_SCHEDULE_DAYS, sede="puente_alto")
@@ -2829,7 +2844,7 @@ def _build_admin_overview_context(selected_month=None, sede_filter="all"):
 			"suelta_percent": round((s_count / w_total * 100)) if w_total else 0,
 		})
 
-	return {
+	result = {
 		"dashboard_session_count": len(prefetch_sessions),
 		"dashboard_total_capacity": total_capacity,
 		"dashboard_total_occupied": total_occupied,
@@ -2855,6 +2870,8 @@ def _build_admin_overview_context(selected_month=None, sede_filter="all"):
 		"dashboard_total_revenue_month_formatted": f"{int(total_revenue_month):,}".replace(",", "."),
 		"weekly_chart_data": weekly_chart_data,
 	}
+	cache.set(overview_cache_key, result, timeout=60)
+	return result
 
 
 def _maybe_process_email_queue_opportunistically():
@@ -3342,7 +3359,7 @@ def admin_dashboard(request):
 	pending_plan_requests = list(pending_plan_qs.order_by("-created_at")[:25])
 	recent_confirmed_plans = list(recent_confirmed_qs.order_by("-created_at")[:10])
 	recent_adjustments = list(
-		ClassCreditAdjustment.objects.select_related("user", "plan_request")
+		ClassCreditAdjustment.objects.select_related("user", "plan_request", "plan_request__plan")
 		.order_by("-created_at")[:20]
 	)
 	recent_teacher_notes = list(
@@ -3353,14 +3370,14 @@ def admin_dashboard(request):
 		TeacherHoursAdjustment.objects.select_related("teacher").order_by("-created_at")[:20]
 	)
 	recent_admin_actions = list(
-		AdminActionLog.objects.select_related("actor", "target_user", "plan_request", "class_session")
+		AdminActionLog.objects.select_related("actor", "target_user", "plan_request", "plan_request__plan", "class_session")
 		.order_by("-created_at")[:20]
 	)
 	plan_approval_history = list(
 		AdminActionLog.objects.filter(
 			action_type__in=(AdminActionType.PLAN_CONFIRMED, AdminActionType.PLAN_REJECTED)
 		)
-		.select_related("actor", "target_user", "plan_request")
+		.select_related("actor", "target_user", "plan_request", "plan_request__plan")
 		.order_by("-created_at")[:12]
 	)
 	student_search_query = (request.GET.get("student_search") or "").strip()
@@ -3459,6 +3476,9 @@ def admin_dashboard(request):
 		)
 		.order_by("class_session__starts_at", "-created_at")
 	)
+	for _sc_booking in pending_single_class_bookings:
+		_sc_booking.local_starts_at = _get_session_local_datetime(_sc_booking.class_session.starts_at)
+		_sc_booking.local_ends_at = _get_session_local_datetime(_sc_booking.class_session.ends_at)
 	recent_confirmed_single_classes = list(
 		SingleClassBooking.objects.select_related("class_session")
 		.filter(estado=SingleClassBookingStatus.CONFIRMED)
@@ -3715,6 +3735,9 @@ def reception_dashboard(request):
 		)
 		.order_by("class_session__starts_at", "-created_at")
 	)
+	for _sc_booking in pending_single_class_bookings:
+		_sc_booking.local_starts_at = _get_session_local_datetime(_sc_booking.class_session.starts_at)
+		_sc_booking.local_ends_at = _get_session_local_datetime(_sc_booking.class_session.ends_at)
 	recent_confirmed_single_classes = list(
 		SingleClassBooking.objects.select_related("class_session")
 		.filter(estado=SingleClassBookingStatus.CONFIRMED)

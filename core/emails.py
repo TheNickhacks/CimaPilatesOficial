@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, time, timedelta
 import logging
+import threading
 import uuid
 from zoneinfo import ZoneInfo
 
@@ -334,27 +335,38 @@ def _send_with_quota_and_queue(
         logger.warning("Cuota diaria agotada para %s; correo '%s' encolado para mañana.", preferred_account, subject)
         return False
 
-    try:
-        sent = _dispatch_raw_email(
-            account_email=chosen_account,
-            subject=subject,
-            to_emails=allowed_to,
-            text_body=text_body,
-            html_body=html_body,
-            bcc_emails=allowed_bcc,
-            reply_to=reply_to,
-            fail_silently=False,
-        )
-        if not sent:
+    # En producción con SMTP real, enviar en segundo plano para no congelar el request HTTP 2-4s.
+    # En backends de prueba (locmem/dummy/console) o cuando fail_silently=False, enviar síncrono.
+    backend_name = (getattr(settings, "EMAIL_BACKEND", "") or "").lower()
+    use_async_smtp = fail_silently and ("smtp" in backend_name)
+
+    def _run_dispatch():
+        try:
+            sent = _dispatch_raw_email(
+                account_email=chosen_account,
+                subject=subject,
+                to_emails=allowed_to,
+                text_body=text_body,
+                html_body=html_body,
+                bcc_emails=allowed_bcc,
+                reply_to=reply_to,
+                fail_silently=False,
+            )
+            if not sent:
+                release_email_quota(chosen_account)
+            return bool(sent)
+        except Exception as exc:
             release_email_quota(chosen_account)
+            logger.exception("Error enviando correo '%s' vía %s: %s", subject, chosen_account, exc)
+            if not fail_silently:
+                raise
             return False
+
+    if use_async_smtp:
+        threading.Thread(target=_run_dispatch, daemon=True).start()
         return True
-    except Exception as exc:
-        release_email_quota(chosen_account)
-        logger.exception("Error enviando correo '%s' vía %s: %s", subject, chosen_account, exc)
-        if not fail_silently:
-            raise
-        return False
+
+    return _run_dispatch()
 
 
 def process_pending_email_queue(limit: int = 50) -> dict:

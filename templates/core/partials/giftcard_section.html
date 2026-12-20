@@ -94,7 +94,7 @@
       <!-- Previsualización del Diseño Elegido -->
       <div>
         <div class="relative overflow-hidden rounded-[1.75rem] border border-forest/15 bg-crema shadow-md aspect-[16/10]">
-          <img :src="currentDesign.img" :alt="'Giftcard ' + currentDesign.name"
+          <img :src="currentDesign.img" :alt="'Giftcard ' + currentDesign.name" loading="lazy" decoding="async"
             class="h-full w-full object-cover transition-all duration-300" />
           <div class="absolute left-4 top-4 rounded-full bg-forest/90 px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-crema backdrop-blur-sm">
             <span x-text="currentDesign.name"></span>
@@ -116,7 +116,7 @@
               :class="selectedDesign === d.key ? 'ring-2 ring-terracota border-terracota bg-crema/70' : 'border-forest/15 bg-white hover:border-forest/40'"
               class="overflow-hidden rounded-2xl border p-1.5 text-left transition-all">
               <div class="aspect-[16/10] w-full overflow-hidden rounded-xl bg-crema">
-                <img :src="d.img" :alt="d.name" class="h-full w-full object-cover" />
+                <img :src="d.img" :alt="d.name" loading="lazy" decoding="async" class="h-full w-full object-cover" />
               </div>
               <p class="mt-1.5 truncate px-1 text-[11px] font-bold text-forest" x-text="d.name"></p>
             </button>
