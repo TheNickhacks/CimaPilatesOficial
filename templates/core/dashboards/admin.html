@@ -289,11 +289,18 @@
                 </p>
                 <p class="mt-1 text-xs text-charcoal/60">Estado: {{ request_item.get_estado_display }}</p>
                 {% if request_item.codigo_cupon %}
-                  <p class="mt-1 inline-flex items-center gap-1 rounded-full bg-olive/10 px-2.5 py-0.5 text-[11px] font-semibold text-olive">
-                    🎁 Cupón aplicado: {{ request_item.codigo_cupon }} ({{ request_item.descuento_porcentaje|default:10 }}% OFF) · <span class="line-through text-charcoal/50">${{ request_item.precio_base }}</span> → <strong>${{ request_item.precio_final }}</strong>
-                  </p>
+                  <div class="mt-2 inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-terracota/30 bg-[#fff6f1] px-3 py-1.5 text-xs font-bold text-terracota">
+                    <span>🏷️ Cupón usado:</span>
+                    <span class="rounded bg-terracota px-2 py-0.5 font-mono text-[11px] text-white">{{ request_item.codigo_cupon }}</span>
+                    <span>({{ request_item.descuento_porcentaje|default:10 }}% OFF)</span>
+                    <span class="text-charcoal/50 line-through font-normal">${{ request_item.precio_base }}</span>
+                    <span class="text-forest">→ ${{ request_item.precio_final }}</span>
+                  </div>
                 {% else %}
-                  <p class="mt-1 text-xs text-charcoal/70">Monto del plan: <strong>${{ request_item.precio_base }}</strong></p>
+                  <p class="mt-1.5 text-xs text-charcoal/70">
+                    <span class="rounded-full bg-olive/10 px-2 py-0.5 text-[10px] font-semibold text-charcoal/65">Sin cupón</span>
+                    · Monto del plan: <strong>${{ request_item.precio_base }}</strong>
+                  </p>
                 {% endif %}
                 {% if request_item.notas %}
                   <p class="mt-1 text-xs text-charcoal/70">Nota: {{ request_item.notas }}</p>

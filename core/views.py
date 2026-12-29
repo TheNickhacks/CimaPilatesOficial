@@ -49,6 +49,7 @@ from .forms import (
 	generate_unique_student_styleplus_code,
 	has_redeemed_trial_class,
 	has_used_coupon_of_type,
+	validate_holiday_promo_coupon,
 )
 from .models import (
 	BenefitCoupon,
@@ -1738,6 +1739,24 @@ def export_teacher_hours_excel(request):
 	return response
 
 
+def _get_cached_teachers():
+	key = "cima_all_teachers_v1"
+	teachers = cache.get(key)
+	if teachers is None:
+		teachers = list(User.objects.filter(role=UserRole.TEACHER).order_by("nombre", "apellido", "email"))
+		cache.set(key, teachers, timeout=300)
+	return teachers
+
+
+def _get_cached_email_quota_snapshot():
+	key = "cima_email_quota_snapshot_v1"
+	snap = cache.get(key)
+	if snap is None:
+		snap = get_daily_email_quota_snapshot()
+		cache.set(key, snap, timeout=30)
+	return snap
+
+
 def _build_schedule_context(user, active_plan_request, sede=None):
 	sede = _normalize_sede(sede or getattr(user, "sede_preferencia", "puente_alto"))
 	today = timezone.localdate()
@@ -1751,7 +1770,7 @@ def _build_schedule_context(user, active_plan_request, sede=None):
 		.order_by("starts_at")
 	)
 	capacity_maps = _get_capacity_maps(sessions)
-	teachers = list(User.objects.filter(role=UserRole.TEACHER).order_by("nombre", "apellido", "email"))
+	teachers = _get_cached_teachers()
 	years_months = set((_get_session_local_datetime(s.starts_at).year, _get_session_local_datetime(s.starts_at).month) for s in sessions)
 	q = models.Q()
 	for y, m in years_months:
@@ -3055,6 +3074,7 @@ def admin_dashboard(request):
 			)
 			new_teacher.set_password(password)
 			new_teacher.save()
+			cache.delete("cima_all_teachers_v1")
 			messages.success(
 				request,
 				f"Profesor/a {full_name} ({email}) creado correctamente y asignado a Sede {new_teacher.sede_preferencia_label}.",
@@ -3070,6 +3090,7 @@ def admin_dashboard(request):
 				return redirect("core:admin_dashboard")
 			teacher_obj.sede_preferencia = sede_pref
 			teacher_obj.save(update_fields=["sede_preferencia"])
+			cache.delete("cima_all_teachers_v1")
 			messages.success(
 				request,
 				f"Sede actualizada: {teacher_obj.get_full_name() or teacher_obj.email} ahora pertenece exclusivamente a Sede {teacher_obj.sede_preferencia_label}.",
@@ -3451,7 +3472,7 @@ def admin_dashboard(request):
 
 	styleplus_queue_state = _get_styleplus_queue_state(cutoff_date=datetime(2026, 10, 1).date())
 
-	all_teachers_qs = list(User.objects.filter(role=UserRole.TEACHER).order_by("nombre", "apellido", "email"))
+	all_teachers_qs = _get_cached_teachers()
 	all_teachers_puente_alto = [t for t in all_teachers_qs if _normalize_sede(getattr(t, "sede_preferencia", "puente_alto")) == "puente_alto"]
 	all_teachers_san_miguel = [t for t in all_teachers_qs if _normalize_sede(getattr(t, "sede_preferencia", "puente_alto")) == "san_miguel"]
 
@@ -3466,7 +3487,7 @@ def admin_dashboard(request):
 		.exclude(estado=GiftcardOrderStatus.PENDING)
 		.order_by("-updated_at")[:25]
 	)
-	email_quota_snapshot = get_daily_email_quota_snapshot()
+	email_quota_snapshot = _get_cached_email_quota_snapshot()
 	dec_start = timezone.make_aware(datetime(2026, 12, 1, 0, 0))
 	pending_single_class_bookings = list(
 		SingleClassBooking.objects.select_related("class_session")
@@ -3725,7 +3746,7 @@ def reception_dashboard(request):
 		.exclude(estado=GiftcardOrderStatus.PENDING)
 		.order_by("-updated_at")[:20]
 	)
-	email_quota_snapshot = get_daily_email_quota_snapshot()
+	email_quota_snapshot = _get_cached_email_quota_snapshot()
 	dec_start = timezone.make_aware(datetime(2026, 12, 1, 0, 0))
 	pending_single_class_bookings = list(
 		SingleClassBooking.objects.select_related("class_session")
@@ -4011,7 +4032,7 @@ def admin_schedule_view(request):
 
 	sessions = list(ClassSession.objects.filter(sede=sede, starts_at__gte=window_start, starts_at__lt=window_end).order_by("starts_at"))
 	capacity_maps = _get_capacity_maps(sessions)
-	teachers = list(User.objects.filter(role=UserRole.TEACHER).order_by("nombre", "apellido", "email"))
+	teachers = _get_cached_teachers()
 	years_months = set((_get_session_local_datetime(s.starts_at).year, _get_session_local_datetime(s.starts_at).month) for s in sessions)
 	q = models.Q()
 	for y, m in years_months:
@@ -5028,6 +5049,21 @@ def validate_plan_coupon_api(request):
 		return JsonResponse({
 			"valid": False,
 			"error": "Este descuento corresponde para ser utilizado en Style.Plus.",
+		})
+
+	# 1.5 Cupones generales de Felices Fiestas (CIMA15, CIMA13, CIMA10 — máx 50 usos c/u, solo planes mensuales, hasta 15/01)
+	is_promo, promo_info, promo_error = validate_holiday_promo_coupon(
+		code,
+		user=getattr(request, "user", None),
+	)
+	if is_promo:
+		if promo_error:
+			return JsonResponse({"valid": False, "error": promo_error})
+		return JsonResponse({
+			"valid": True,
+			"discount_percent": promo_info["discount"],
+			"monthly_only": True,
+			"message": f"Cupón válido ({promo_info['discount']}% OFF en planes mensuales hasta el 15/01)",
 		})
 
 	# 2. Cupones de Primera Clase Gratis (solo aplican a agenda de clase suelta)

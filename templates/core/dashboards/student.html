@@ -11,6 +11,8 @@
            cuponPlan: '{{ plan_request_form.codigo_cupon.value|default:'' }}',
            cuponValidado: false,
            cuponValidando: false,
+           cuponPorcentaje: 10,
+           cuponSoloMensual: false,
            cuponMensaje: '',
            cuponError: '',
            tieneGiftcard: {{ open_giftcard_tab|yesno:'true,false' }},
@@ -61,6 +63,11 @@
                const data = await resp.json();
                if (data.valid) {
                  this.cuponValidado = true;
+                 this.cuponPorcentaje = Number(data.discount_percent || 10);
+                 this.cuponSoloMensual = Boolean(data.monthly_only);
+                 if (this.cuponSoloMensual) {
+                   this.selectedPeriod = 'monthly';
+                 }
                  this.cuponMensaje = data.message || 'Cupón válido';
                  this.cuponError = '';
                  this.metodoPago = 'transferencia';
@@ -435,7 +442,7 @@
               <p class="text-xs font-medium uppercase tracking-luxe text-olive-gold">Plan seleccionado</p>
               <template x-if="cuponValidado">
                 <span class="rounded-full bg-olive px-3 py-1 text-[11px] font-semibold text-ivory">
-                  10% OFF Recalculado (Cupón <span x-text="cuponPlan.trim().toUpperCase()"></span>)
+                  <span x-text="cuponPorcentaje + '% OFF Recalculado (Cupón ' + cuponPlan.trim().toUpperCase() + ')'"></span>
                 </span>
               </template>
             </div>
@@ -451,7 +458,7 @@
                 <template x-if="cuponValidado">
                   <div class="mt-1">
                     <span class="text-xs line-through text-charcoal/45">${{ plan.precio_mensual }}</span>
-                    <p class="font-bold text-olive text-base" x-text="'$' + Math.round({{ plan.precio_mensual }} * 0.9).toLocaleString('es-CL')"></p>
+                    <p class="font-bold text-olive text-base" x-text="'$' + Math.round({{ plan.precio_mensual }} * (1 - cuponPorcentaje / 100)).toLocaleString('es-CL')"></p>
                   </div>
                 </template>
               </div>
@@ -502,7 +509,7 @@
           <label for="{{ plan_request_form.periodo.id_for_label }}" class="text-sm font-medium text-charcoal">{{ plan_request_form.periodo.label }}</label>
           <select id="{{ plan_request_form.periodo.id_for_label }}" name="periodo" x-model="selectedPeriod" class="mt-2 block w-full rounded-2xl border border-olive/15 bg-ivory px-4 py-3 text-sm text-charcoal outline-none transition focus:border-olive focus:ring-2 focus:ring-olive/10">
             {% for value, label in plan_request_form.fields.periodo.choices %}
-              <option value="{{ value }}">{{ label }}</option>
+              <option value="{{ value }}" :disabled="cuponValidado && cuponSoloMensual && '{{ value }}' !== 'monthly'">{{ label }}</option>
             {% endfor %}
           </select>
           {% for error in plan_request_form.periodo.errors %}
@@ -539,7 +546,7 @@
                 <svg class="h-3.5 w-3.5 text-emerald-600" viewBox="0 0 20 20" fill="currentColor">
                   <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
                 </svg>
-                Cupón aplicado (-10%)
+                <span x-text="'Cupón aplicado (-' + cuponPorcentaje + '%)'"></span>
               </span>
             </template>
           </div>
@@ -598,21 +605,21 @@
               <div class="mt-3.5 rounded-2xl bg-card p-4 text-xs text-charcoal/85 border border-olive/20 shadow-sm">
                 {% for plan in plans %}
                   <div x-show="selectedPlan === '{{ plan.slug }}'">
-                    <p class="font-semibold text-olive text-sm">Desglose de recálculo con 10% de descuento ({{ plan.nombre }}):</p>
+                    <p class="font-semibold text-olive text-sm">Desglose de recálculo con <span x-text="cuponPorcentaje + '%'"></span> de descuento ({{ plan.nombre }}):</p>
                     <div x-show="selectedPeriod === 'monthly'" class="mt-2.5 space-y-1.5 border-t border-olive/10 pt-2.5">
                       <div class="flex justify-between"><span>Valor normal (Mensual):</span> <span class="line-through text-charcoal/50" x-text="'$' + ({{ plan.precio_mensual }}).toLocaleString('es-CL')"></span></div>
-                      <div class="flex justify-between text-olive"><span>Descuento Cupón (10%):</span> <span x-text="'-$' + Math.round({{ plan.precio_mensual }} * 0.1).toLocaleString('es-CL')"></span></div>
-                      <div class="flex justify-between text-sm font-bold text-charcoal border-t border-olive/10 pt-1.5"><span>Total a transferir:</span> <span class="text-olive" x-text="'$' + Math.round({{ plan.precio_mensual }} * 0.9).toLocaleString('es-CL')"></span></div>
+                      <div class="flex justify-between text-olive"><span>Descuento Cupón (<span x-text="cuponPorcentaje + '%'"></span>):</span> <span x-text="'-$' + Math.round({{ plan.precio_mensual }} * (cuponPorcentaje / 100)).toLocaleString('es-CL')"></span></div>
+                      <div class="flex justify-between text-sm font-bold text-charcoal border-t border-olive/10 pt-1.5"><span>Total a transferir:</span> <span class="text-olive" x-text="'$' + Math.round({{ plan.precio_mensual }} * (1 - cuponPorcentaje / 100)).toLocaleString('es-CL')"></span></div>
                     </div>
                     <div x-show="selectedPeriod === 'quarterly'" class="mt-2.5 space-y-1.5 border-t border-olive/10 pt-2.5">
                       <div class="flex justify-between"><span>Valor normal (Trimestral):</span> <span class="line-through text-charcoal/50" x-text="'$' + ({{ plan.precio_trimestral }}).toLocaleString('es-CL')"></span></div>
-                      <div class="flex justify-between text-olive"><span>Descuento Cupón (10%):</span> <span x-text="'-$' + Math.round({{ plan.precio_trimestral }} * 0.1).toLocaleString('es-CL')"></span></div>
-                      <div class="flex justify-between text-sm font-bold text-charcoal border-t border-olive/10 pt-1.5"><span>Total a transferir:</span> <span class="text-olive" x-text="'$' + Math.round({{ plan.precio_trimestral }} * 0.9).toLocaleString('es-CL')"></span></div>
+                      <div class="flex justify-between text-olive"><span>Descuento Cupón (<span x-text="cuponPorcentaje + '%'"></span>):</span> <span x-text="'-$' + Math.round({{ plan.precio_trimestral }} * (cuponPorcentaje / 100)).toLocaleString('es-CL')"></span></div>
+                      <div class="flex justify-between text-sm font-bold text-charcoal border-t border-olive/10 pt-1.5"><span>Total a transferir:</span> <span class="text-olive" x-text="'$' + Math.round({{ plan.precio_trimestral }} * (1 - cuponPorcentaje / 100)).toLocaleString('es-CL')"></span></div>
                     </div>
                     <div x-show="selectedPeriod === 'semester'" class="mt-2.5 space-y-1.5 border-t border-olive/10 pt-2.5">
                       <div class="flex justify-between"><span>Valor normal (Semestral):</span> <span class="line-through text-charcoal/50" x-text="'$' + ({{ plan.precio_semestral }}).toLocaleString('es-CL')"></span></div>
-                      <div class="flex justify-between text-olive"><span>Descuento Cupón (10%):</span> <span x-text="'-$' + Math.round({{ plan.precio_semestral }} * 0.1).toLocaleString('es-CL')"></span></div>
-                      <div class="flex justify-between text-sm font-bold text-charcoal border-t border-olive/10 pt-1.5"><span>Total a transferir:</span> <span class="text-olive" x-text="'$' + Math.round({{ plan.precio_semestral }} * 0.9).toLocaleString('es-CL')"></span></div>
+                      <div class="flex justify-between text-olive"><span>Descuento Cupón (<span x-text="cuponPorcentaje + '%'"></span>):</span> <span x-text="'-$' + Math.round({{ plan.precio_semestral }} * (cuponPorcentaje / 100)).toLocaleString('es-CL')"></span></div>
+                      <div class="flex justify-between text-sm font-bold text-charcoal border-t border-olive/10 pt-1.5"><span>Total a transferir:</span> <span class="text-olive" x-text="'$' + Math.round({{ plan.precio_semestral }} * (1 - cuponPorcentaje / 100)).toLocaleString('es-CL')"></span></div>
                     </div>
                   </div>
                 {% endfor %}

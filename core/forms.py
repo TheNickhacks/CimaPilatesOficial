@@ -30,6 +30,71 @@ from utils.rut import normalize_rut, validate_rut_dv
 COUPON_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 COUPON_POOL_SIZE = 30
 
+# Cupones promocionales de Felices Fiestas (máximo 200 usos cada uno, solo planes mensuales, válidos hasta 15/01)
+# Al llegar a 200 canjes, cada cupón se inactiva automáticamente de forma individual.
+HOLIDAY_PROMO_COUPONS = {
+	"TUCIMA15": {
+		"code": "TuCima15",
+		"discount": 15,
+		"max_uses": 200,
+		"label": "15% OFF Felices Fiestas (planes mensuales)",
+	},
+	"TUCIMA2027": {
+		"code": "TuCima2027",
+		"discount": 13,
+		"max_uses": 200,
+		"label": "13% OFF Felices Fiestas (planes mensuales)",
+	},
+	"ACTIVATE10": {
+		"code": "Activate10",
+		"discount": 10,
+		"max_uses": 200,
+		"label": "10% OFF Felices Fiestas (planes mensuales)",
+	},
+}
+
+
+def validate_holiday_promo_coupon(code: str, user=None, periodo: str | None = None):
+	"""
+	Valida los 3 cupones generales de Felices Fiestas (CIMA15, CIMA13, CIMA10):
+	- Vigentes hasta el 15/01 (hora Chile)
+	- Máximo 50 usos por cupón (contados en PlanRequest excluyendo rechazados)
+	- Solo aplicables a planes mensuales
+	- Máximo 1 uso por usuaria del mismo cupón
+	Retorna (is_promo_code, promo_info_or_None, error_msg_or_None).
+	"""
+	clean_code = (code or "").strip().upper()
+	promo = HOLIDAY_PROMO_COUPONS.get(clean_code)
+	if not promo:
+		return False, None, None
+
+	today_cl = timezone.localdate()
+	# Válido en diciembre y hasta el 15 de enero inclusive
+	if not (today_cl.month == 12 or (today_cl.month == 1 and today_cl.day <= 15)):
+		return True, None, "Este cupón promocional de Felices Fiestas venció el 15/01."
+
+	if periodo and periodo != PlanBillingPeriod.MONTHLY:
+		return True, None, "Este cupón promocional es válido únicamente para planes mensuales (hasta el 15/01)."
+
+	used_count = (
+		PlanRequest.objects.filter(codigo_cupon__iexact=clean_code)
+		.exclude(estado=PlanRequestStatus.REJECTED)
+		.count()
+	)
+	if used_count >= promo["max_uses"]:
+		return True, None, f"El cupón {promo['code']} alcanzó el máximo de {promo['max_uses']} canjes y ya se encuentra inactivo."
+
+	if user is not None and getattr(user, "is_authenticated", False):
+		already_used = (
+			PlanRequest.objects.filter(user=user, codigo_cupon__iexact=clean_code)
+			.exclude(estado=PlanRequestStatus.REJECTED)
+			.exists()
+		)
+		if already_used:
+			return True, None, "Ya utilizaste este cupón promocional en una solicitud anterior."
+
+	return True, {**promo, "used_count": used_count, "remaining_uses": promo["max_uses"] - used_count}, None
+
 
 def generate_unique_coupon_code(prefix: str = "VN") -> str:
 	clean_prefix = (prefix or "VN").strip().upper()
@@ -296,6 +361,7 @@ class PlanRequestForm(forms.Form):
 		)
 		self.plan = None
 		self.coupon_obj = None
+		self.promo_coupon_info = None
 
 	def clean_plan_slug(self):
 		slug = self.cleaned_data["plan_slug"].strip()
@@ -311,6 +377,12 @@ class PlanRequestForm(forms.Form):
 			return ""
 		if code.startswith("SP-") or StudentPartnerCoupon.objects.filter(code__iexact=code).exists():
 			raise forms.ValidationError("Este descuento corresponde para ser utilizado en Style.Plus.")
+		is_promo, promo_info, promo_error = validate_holiday_promo_coupon(code, user=self.user)
+		if is_promo:
+			if promo_error:
+				raise forms.ValidationError(promo_error)
+			self.promo_coupon_info = promo_info
+			return promo_info["code"]
 		coupon_free = BenefitCoupon.objects.filter(code__iexact=code, coupon_type=BenefitCouponType.FREE_TRIAL).first()
 		if coupon_free:
 			raise forms.ValidationError("Este cupón corresponde a una Primera Clase Gratis en Cima Pilates (no es aplicable para la compra de planes).")
@@ -330,11 +402,16 @@ class PlanRequestForm(forms.Form):
 	def clean(self):
 		cleaned_data = super().clean()
 		codigo_cupon = (cleaned_data.get("codigo_cupon") or "").strip()
-		if (codigo_cupon or self.coupon_obj) and cleaned_data.get("metodo_pago") == PaymentMethod.LINK:
+		if self.promo_coupon_info and cleaned_data.get("periodo") != PlanBillingPeriod.MONTHLY:
+			msg_periodo = "Los cupones promocionales de Felices Fiestas (TuCima15 / TuCima2027 / Activate10) aplican únicamente a planes mensuales."
+			self.add_error("periodo", msg_periodo)
+			self.add_error(None, msg_periodo)
+
+		if (codigo_cupon or self.coupon_obj or self.promo_coupon_info) and cleaned_data.get("metodo_pago") == PaymentMethod.LINK:
 			msg_pago = "Al utilizar un código promocional de descuento, el pago se realiza exclusivamente por transferencia bancaria (pago por SumUp inhabilitado)."
 			self.add_error("metodo_pago", msg_pago)
 			self.add_error(None, msg_pago)
-		elif codigo_cupon or self.coupon_obj:
+		elif codigo_cupon or self.coupon_obj or self.promo_coupon_info:
 			cleaned_data["metodo_pago"] = PaymentMethod.TRANSFER
 
 		if self.user:
@@ -374,9 +451,17 @@ class PlanRequestForm(forms.Form):
 			comprobante_path = default_storage.save(filename, comprobante)
 
 		codigo_cupon = self.cleaned_data.get("codigo_cupon") or None
-		descuento_porcentaje = 10 if self.coupon_obj else 0
+		if self.promo_coupon_info:
+			descuento_porcentaje = self.promo_coupon_info["discount"]
+		elif self.coupon_obj:
+			descuento_porcentaje = 10
+		else:
+			descuento_porcentaje = 0
 		notas = (self.cleaned_data.get("notas") or "").strip()
-		if self.coupon_obj:
+		if self.promo_coupon_info:
+			cupon_nota = f"[🎄 Descuento Felices Fiestas {descuento_porcentaje}% OFF aplicado: {self.promo_coupon_info['code']}]"
+			notas = f"{cupon_nota} {notas}".strip()
+		elif self.coupon_obj:
 			cupon_nota = f"[💅 Beneficio Style.plus x Cima.Pilates 10% OFF aplicado: {self.coupon_obj.code}]"
 			notas = f"{cupon_nota} {notas}".strip()
 

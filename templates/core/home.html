@@ -24,99 +24,108 @@
             <!-- Overlay / Fondo oscurecido con blur -->
             <div class="fixed inset-0 bg-charcoal/70 backdrop-blur-md" @click="openLaunchModal = false"></div>
 
-            <!-- Contenido del Pop-up Principal Orgánico en DOS MITADES: Giftcard Digital + Sede San Miguel -->
-            <div
-              class="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-[2rem] border border-forest/15 bg-[#faf7f1] shadow-2xl text-charcoal z-10 sm:rounded-[2.25rem] my-auto overflow-hidden">
+            <!-- Contenido del Pop-up Principal Boutique: Felices Fiestas & Descuentos Personalizados (hasta 15/01) -->
+            <div x-data="{ copiedCode: false }"
+              class="relative w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-[2.25rem] border border-sand/40 bg-[#faf7f1] shadow-[0_28px_70px_-15px_rgba(33,36,38,0.45)] text-charcoal z-10 my-auto overflow-hidden">
 
               <!-- Botón Cerrar X -->
               <button @click="openLaunchModal = false" type="button" aria-label="Cerrar modal"
-                class="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-forest/15 bg-white/90 text-forest shadow-sm transition-colors hover:bg-forest hover:text-white z-20">
+                class="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-black/15 text-crema backdrop-blur-sm transition-all hover:bg-white hover:text-forest z-20">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
 
-              <div class="grid lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-forest/10">
-                <!-- MITAD IZQUIERDA: GIFTCARD DIGITAL -->
-                <div class="flex flex-col justify-between bg-[#faf7f1] p-7 text-left sm:p-9">
-                  <div>
-                    <p class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-terracota">
-                      <span class="h-px w-6 bg-terracota/60"></span> Giftcard Digital
-                    </p>
-                    <h3 class="mt-3 font-serif text-3xl font-light text-forest leading-snug">
-                      Regala pausa, salud y movimiento
-                    </h3>
-                    <p class="mt-2.5 text-sm text-charcoal/75 leading-relaxed">
-                      Elige entre <strong>3 diseños</strong> y planes mensuales con <strong>+1 hasta +4 clases extra de regalo</strong>. Prográmala hasta el 25/12 a las 00:00 hrs o envíala de inmediato.
-                    </p>
+              <!-- Cabecera Editorial Verde Bosque + Dorado -->
+              <div class="relative overflow-hidden bg-gradient-to-br from-forest via-[#36472b] to-[#28351f] px-7 py-7 sm:px-9 sm:py-8 text-center text-crema">
+                <div class="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-sand/15 blur-2xl"></div>
+                <div class="pointer-events-none absolute -left-10 -bottom-10 h-32 w-32 rounded-full bg-terracota/20 blur-2xl"></div>
 
-                    <div class="mt-5 overflow-hidden rounded-2xl border border-forest/10 bg-white aspect-[16/9] shadow-sm">
-                      <img src="{% static 'img/giftcards/giftcard-1.jpeg' %}" alt="Giftcard Digital Cima Pilates"
-                        class="h-full w-full object-cover" />
-                    </div>
+                <div class="relative inline-flex items-center gap-2 rounded-full border border-sand/40 bg-white/10 px-4 py-1 text-[10px] font-semibold uppercase tracking-[0.25em] text-sand backdrop-blur-sm">
+                  <span>✦</span> FELICES FIESTAS · CIMA PILATES <span>✦</span>
+                </div>
+                <h3 class="relative mt-3.5 font-serif text-3xl sm:text-4xl font-light tracking-tight text-white leading-tight">
+                  Aprovecha tus descuentos personalizados
+                </h3>
+                <p class="relative mx-auto mt-2.5 max-w-lg text-xs sm:text-sm text-crema/85 leading-relaxed">
+                  Comienza el nuevo año dedicándote un espacio de bienestar en <strong>Puente Alto</strong> y <strong>San Miguel</strong>. Válido hasta el <strong class="text-sand">15/01 en planes mensuales</strong>.
+                </p>
+              </div>
 
-                    <div class="mt-4 flex flex-wrap gap-2 text-xs text-forest">
-                      <span class="rounded-full border border-forest/15 bg-white px-3 py-1">4 clases <strong class="text-terracota">+1</strong></span>
-                      <span class="rounded-full border border-forest/15 bg-white px-3 py-1">8 clases <strong class="text-terracota">+2</strong></span>
-                      <span class="rounded-full border border-forest/15 bg-white px-3 py-1">12 clases <strong class="text-terracota">+3</strong></span>
-                      <span class="rounded-full border border-forest/15 bg-white px-3 py-1">16 clases <strong class="text-terracota">+4</strong></span>
+              <!-- Cuerpo Limpio y Orgánico -->
+              <div class="p-6 sm:p-8 text-left">
+                <!-- 3 Niveles de Descuento -->
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <div class="rounded-2xl border border-forest/12 bg-white p-4 shadow-sm transition hover:border-forest/30">
+                    <div class="flex items-center justify-between">
+                      <span class="rounded-full bg-forest px-3 py-1 text-xs font-extrabold tracking-wide text-sand">15% OFF</span>
+                      <span class="text-[10px] font-semibold uppercase tracking-wider text-forest/60">Reencuentro</span>
                     </div>
+                    <p class="mt-2.5 text-sm font-semibold text-forest">Si tuviste plan vigente</p>
+                    <p class="mt-1 text-xs text-charcoal/70 leading-relaxed">
+                      Para alumnas con plan anterior que no agendaron entre noviembre y diciembre.
+                    </p>
                   </div>
 
-                  <div class="mt-6 pt-5 border-t border-forest/10 flex flex-col gap-2.5">
-                    <button type="button"
-                      @click="openLaunchModal = false; $dispatch('open-giftcard-wizard', { designKey: 'design_1', planSlug: 'plan-8' })"
-                      class="w-full rounded-full bg-terracota px-6 py-3.5 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition-all hover:brightness-105">
-                      🎁 Regalar una Giftcard →
-                    </button>
-                    <a href="#giftcard" @click="openLaunchModal = false"
-                      class="text-center text-xs font-medium text-forest/80 hover:text-terracota transition">
-                      Explorar los 3 diseños y condiciones ↓
-                    </a>
+                  <div class="rounded-2xl border border-forest/12 bg-white p-4 shadow-sm transition hover:border-forest/30">
+                    <div class="flex items-center justify-between">
+                      <span class="rounded-full bg-olive px-3 py-1 text-xs font-extrabold tracking-wide text-crema">13% OFF</span>
+                      <span class="text-[10px] font-semibold uppercase tracking-wider text-olive/80">Renovación</span>
+                    </div>
+                    <p class="mt-2.5 text-sm font-semibold text-forest">Si tu plan acaba pronto</p>
+                    <p class="mt-1 text-xs text-charcoal/70 leading-relaxed">
+                      Para alumnas con plan vigente que vence en diciembre o mediados de enero.
+                    </p>
                   </div>
                 </div>
 
-                <!-- MITAD DERECHA: NUEVA SEDE SAN MIGUEL -->
-                <div class="flex flex-col justify-between bg-white p-7 text-left sm:p-9">
-                  <div>
-                    <p class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-olive">
-                      <span class="h-px w-6 bg-olive/60"></span> Nueva Sucursal
-                    </p>
-                    <h3 class="mt-3 font-serif text-3xl font-light text-forest leading-snug">
-                      ¡Llegamos a San Miguel!
-                    </h3>
-                    <p class="mt-2.5 text-sm text-charcoal/75 leading-relaxed">
-                      Te esperamos en nuestro nuevo estudio boutique con <strong>5 máquinas Reformer</strong> y atención personalizada en grupos reducidos de <strong>5 personas por clase</strong>.
-                    </p>
-
-                    <div class="mt-5 space-y-3 rounded-2xl border border-forest/10 bg-[#faf7f1] p-4 text-xs text-charcoal/85">
-                      <div class="flex items-start gap-2.5">
-                        <span class="text-terracota">📍</span>
-                        <div>
-                          <p class="font-semibold text-forest">Fernando Lazcano 1496-A, 2do Piso</p>
-                          <p class="text-charcoal/70">Comuna de San Miguel · A pasos de Metro El Llano (Línea 2).</p>
-                        </div>
+                <!-- Destacado 10% OFF con Cupón Visible Activate10 -->
+                <div class="mt-3 rounded-2xl border border-terracota/35 bg-gradient-to-r from-[#fff8f3] to-white p-4 sm:p-5 shadow-sm">
+                  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <span class="rounded-full bg-terracota px-3 py-0.5 text-xs font-extrabold text-white">10% OFF</span>
+                        <span class="text-xs font-semibold text-forest">¿Aún no cuentas con un plan?</span>
                       </div>
-                      <div class="flex items-start gap-2.5 border-t border-forest/10 pt-3">
-                        <span class="text-olive">✓</span>
-                        <div>
-                          <p class="font-semibold text-forest">Tu plan funciona en ambas sedes</p>
-                          <p class="text-charcoal/70">Puedes utilizar tu plan vigente tanto en Puente Alto como en San Miguel.</p>
-                        </div>
-                      </div>
+                      <p class="mt-1.5 text-xs text-charcoal/75 leading-relaxed">
+                        Aplica este cupón directo en cualquier plan mensual (válido hasta el 15/01):
+                      </p>
                     </div>
+                    <button type="button"
+                      @click="navigator.clipboard.writeText('Activate10'); copiedCode = true; setTimeout(() => copiedCode = false, 2500)"
+                      class="shrink-0 inline-flex items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed border-terracota/60 bg-white px-4 py-2.5 text-terracota shadow-sm transition-all hover:bg-terracota hover:text-white">
+                      <span class="font-mono text-base font-extrabold tracking-wider">Activate10</span>
+                      <span class="text-[11px] font-bold uppercase" x-show="!copiedCode">Copiar</span>
+                      <span class="text-[11px] font-bold uppercase" x-show="copiedCode" x-cloak>✓ Copiado</span>
+                    </button>
                   </div>
+                </div>
 
-                  <div class="mt-6 pt-5 border-t border-forest/10 flex flex-col gap-2.5">
-                    <a href="{% url 'core:public_single_class_booking' %}?tipo=prueba&sede=san_miguel"
-                      class="w-full rounded-full bg-forest px-6 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-crema shadow-sm transition-all hover:bg-olive">
-                      Agendar Clase de Prueba en San Miguel →
+                <!-- Aviso Bandeja de Correos -->
+                <div class="mt-4 flex items-start gap-2.5 rounded-2xl border border-sand/40 bg-sand/15 px-4 py-3 text-xs text-forest">
+                  <span class="mt-0.5 text-sm">✉️</span>
+                  <p class="leading-relaxed">
+                    <strong>Recuerda revisar tu bandeja de correos</strong> (incluyendo spam o promociones) para hacer efectivo tu código de descuento personalizado de <strong>15%</strong> o <strong>13% OFF</strong>.
+                  </p>
+                </div>
+
+                <!-- Botones CTA -->
+                <div class="mt-5 flex flex-col sm:flex-row gap-2.5">
+                  {% if user.is_authenticated %}
+                    <a href="{% url 'core:student_dashboard' %}?open_plan=1&cupon=Activate10#solicitud-plan"
+                      class="flex-1 rounded-full bg-forest px-6 py-3.5 text-center text-xs font-extrabold uppercase tracking-wider text-crema shadow-md transition hover:bg-olive">
+                      Aplicar mi descuento ahora →
                     </a>
-                    <a href="#estudio-san-miguel" @click="openLaunchModal = false"
-                      class="text-center text-xs font-medium text-forest/80 hover:text-terracota transition">
-                      Ver horarios y cómo llegar ↓
+                  {% else %}
+                    <a href="#planes" @click="openLaunchModal = false"
+                      class="flex-1 rounded-full bg-forest px-6 py-3.5 text-center text-xs font-extrabold uppercase tracking-wider text-crema shadow-md transition hover:bg-olive">
+                      Ver Planes Mensuales →
                     </a>
-                  </div>
+                  {% endif %}
+                  <a href="{% url 'core:public_single_class_booking' %}?tipo=prueba&sede=san_miguel"
+                    class="rounded-full border border-forest/25 bg-white px-5 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-forest transition hover:border-terracota hover:text-terracota">
+                    Clase de Prueba
+                  </a>
                 </div>
               </div>
             </div>
@@ -528,8 +537,8 @@
     </div>
   </section>
 
-  <!-- 5.5 GIFTCARD DIGITAL -->
-  {% include 'core/partials/giftcard_section.html' %}
+  {# 5.5 GIFTCARD DIGITAL — Oculto visualmente en landing; lógica, canje y dashboard admin se mantienen activos #}
+  {# {% include 'core/partials/giftcard_section.html' %} #}
 
   <!-- 6. PLANES & PRICING -->
   <section id="planes" class="bg-sage text-charcoal border-t border-forest/5">
@@ -745,5 +754,5 @@
   </section>
 
 </div>
-{% include 'core/partials/giftcard_wizard_modal.html' %}
+{# {% include 'core/partials/giftcard_wizard_modal.html' %} #}
 {% endblock %}

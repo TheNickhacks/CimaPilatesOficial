@@ -544,20 +544,31 @@ class SystemSetting(models.Model):
 
 	@classmethod
 	def get_setting(cls, key: str, default: str = "") -> str:
+		from django.core.cache import cache
+
+		cache_key = f"cima_sys_setting_{key}"
+		cached = cache.get(cache_key)
+		if cached is not None:
+			return default if cached == "__MISSING__" else cached
 		try:
 			obj = cls.objects.filter(key=key).first()
 			if obj and obj.value is not None:
+				cache.set(cache_key, obj.value, timeout=60)
 				return obj.value
+			cache.set(cache_key, "__MISSING__", timeout=60)
 		except Exception:
 			pass
 		return default
 
 	@classmethod
 	def set_setting(cls, key: str, value: str) -> None:
+		from django.core.cache import cache
+
 		try:
 			obj, _ = cls.objects.get_or_create(key=key)
 			obj.value = str(value)
 			obj.save()
+			cache.set(f"cima_sys_setting_{key}", str(value), timeout=60)
 		except Exception:
 			pass
 
